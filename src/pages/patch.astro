@@ -93,8 +93,10 @@ const preselectedId = Astro.url.searchParams.get('game');
             <p id="info-desc" class="info__desc"></p>
 
             <div class="spec">
-              <span class="field__label">ไฟล์เกมต้นฉบับที่ต้องใช้</span>
+              <span class="field__label" id="info-spec-label">ไฟล์เกมต้นฉบับที่ต้องใช้</span>
               <p class="mono" id="info-spec"></p>
+              {/* เกมหลายแผ่น (ADR-021): รายการแผ่น + ติ๊กถูกแผ่นที่แปะเสร็จแล้วในรอบนี้ */}
+              <ol class="discs" id="info-discs" hidden></ol>
             </div>
 
             <details class="changelog" id="info-changelog" hidden>
@@ -136,7 +138,7 @@ const preselectedId = Astro.url.searchParams.get('game');
           <div class="msgbox msgbox--error overlay__card">
             <div class="msgbox__head">
               <span class="msgbox__icon">✕</span>
-              <span>ไฟล์นี้ไม่ตรงกับที่แพตช์รองรับ</span>
+              <span id="msgbox-error-title">ไฟล์นี้ไม่ตรงกับที่แพตช์รองรับ</span>
               <button class="close-x" id="msgbox-close" type="button" aria-label="ปิด" data-sfx="none">X</button>
             </div>
             <div class="msgbox__body">
@@ -223,6 +225,7 @@ const preselectedId = Astro.url.searchParams.get('game');
             </div>
             <div class="msgbox__body">
               <p>ไฟล์ตรงกับที่แพตช์รองรับพอดี กดปุ่มด้านล่างเพื่อแปะได้เลย</p>
+              <p class="msgbox__disc" id="msgbox-ok-disc" hidden></p>
               <p class="muted" id="patch-big-file-note" hidden>
                 ไฟล์นี้ค่อนข้างใหญ่ อาจใช้เวลาสักพัก อย่าเพิ่งปิดแท็บระหว่างแปะนะครับ
               </p>
@@ -252,6 +255,7 @@ const preselectedId = Astro.url.searchParams.get('game');
                 <PixelIcon name="patch" class="patch-done__cover-art" />
               </div>
               <p class="patch-done__title" id="patch-done-title"></p>
+              <p class="patch-done__next" id="patch-done-next" hidden></p>
 
               <div class="patch-done__guide">
                 <h3>🎮 เปิดเล่นยังไง?</h3>
@@ -481,6 +485,55 @@ const preselectedId = Astro.url.searchParams.get('game');
 
   .spec p {
     margin: 4px 0 0;
+  }
+
+  .discs {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+
+  /* แถวแผ่นสร้างด้วย JS (patch-ui.js) สไตล์แบบ scoped ของ Astro ไปไม่ถึง ต้องใช้ :global */
+  .discs :global(li) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 8px;
+    align-items: baseline;
+  }
+
+  .discs :global(.discs__mark) {
+    grid-row: span 2;
+    font-weight: 700;
+    color: var(--ink-soft);
+  }
+
+  .discs :global(li[data-done] .discs__mark) {
+    color: var(--teal);
+  }
+
+  .discs :global(.discs__label) {
+    font-weight: 600;
+  }
+
+  .discs :global(.discs__spec) {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.85rem;
+    word-break: break-word;
+  }
+
+  .msgbox__disc {
+    font-weight: 700;
+  }
+
+  .patch-done__next {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    background: var(--surface-sunken);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    text-align: center;
   }
 
   .changelog {

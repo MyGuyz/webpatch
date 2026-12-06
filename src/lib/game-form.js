@@ -59,6 +59,8 @@ export function buildGamePayload(form) {
     errors.source_sha1 = 'SHA1 ต้องยาว 40 ตัวอักษร (a-f, 0-9) — หาค่าได้ที่หน้า /tools/sha1';
   }
 
+  const discs = buildDiscs(form, { status, patchUrl, sha1, errors });
+
   const stage = clampInt(form.progress_stage, 1, 5, 1);
   const percent = clampInt(form.progress_percent, 0, 100, 0);
 
@@ -85,11 +87,62 @@ export function buildGamePayload(form) {
       patch_updated_at: updatedAt,
       source_spec: text(form.source_spec),
       source_sha1: sha1,
+      discs,
       progress_stage: stage,
       progress_percent: percent,
       is_published: Boolean(form.is_published),
     },
   };
+}
+
+/**
+ * เกมหลายแผ่น (ADR-021) — ช่องลิงก์แพตช์/รุ่นไฟล์/SHA1 เดิมในฟอร์มคือแผ่น 1
+ * ส่วน form.extra_discs คือแผ่น 2 เป็นต้นไป ไม่มีแผ่นเพิ่ม = เกมแผ่นเดียว ได้ null
+ *
+ * error ของแผ่นเพิ่มใช้ชื่อ disc_<เลขแผ่น>_<ช่อง> เช่น disc_2_patch_url
+ */
+function buildDiscs(form, { status, patchUrl, sha1, errors }) {
+  const extra = Array.isArray(form.extra_discs) ? form.extra_discs : [];
+  if (extra.length === 0) return null;
+
+  const discs = [
+    { label: text(form.disc1_label) ?? 'แผ่น 1', patch_url: patchUrl, source_spec: text(form.source_spec), source_sha1: sha1 },
+  ];
+
+  // ผู้เล่นไม่ต้องเลือกแผ่นเอง หน้าแปะดูจาก SHA1 ว่าไฟล์คือแผ่นไหน — SHA1 จึงต้องมีครบทุกแผ่นและไม่ซ้ำกัน
+  if (!sha1 && !errors.source_sha1) {
+    errors.source_sha1 = 'เกมหลายแผ่นต้องใส่ SHA1 ทุกแผ่น — หน้าแปะใช้ค่านี้บอกว่าไฟล์ที่ผู้เล่นเลือกคือแผ่นไหน';
+  }
+
+  extra.forEach((raw, i) => {
+    const n = i + 2;
+    const key = (field) => `disc_${n}_${field}`;
+
+    const url = text(raw?.patch_url);
+    if (url && !isAllowedPatchHost(url)) {
+      errors[key('patch_url')] = 'ต้องเป็นลิงก์ GitHub แบบ https เท่านั้น (คัดลอกจากหน้า Releases)';
+    } else if (!url && status !== 'wip') {
+      errors[key('patch_url')] = 'เกมที่พร้อมให้แปะ ต้องมีลิงก์ไฟล์แพตช์ทุกแผ่น';
+    }
+
+    const discSha1 = text(raw?.source_sha1)?.toLowerCase() ?? null;
+    if (!discSha1) {
+      errors[key('source_sha1')] = 'เกมหลายแผ่นต้องใส่ SHA1 ทุกแผ่น — หน้าแปะใช้ค่านี้บอกว่าไฟล์คือแผ่นไหน';
+    } else if (!/^[0-9a-f]{40}$/.test(discSha1)) {
+      errors[key('source_sha1')] = 'SHA1 ต้องยาว 40 ตัวอักษร (a-f, 0-9) — หาค่าได้ที่หน้า /tools/sha1';
+    } else if (discs.some((d) => d.source_sha1 === discSha1)) {
+      errors[key('source_sha1')] = 'SHA1 ซ้ำกับแผ่นอื่น — แต่ละแผ่นต้องเป็นไฟล์คนละไฟล์';
+    }
+
+    discs.push({
+      label: text(raw?.label) ?? `แผ่น ${n}`,
+      patch_url: url,
+      source_spec: text(raw?.source_spec),
+      source_sha1: discSha1,
+    });
+  });
+
+  return discs;
 }
 
 function clampInt(value, min, max, fallback) {
@@ -110,6 +163,9 @@ export function explainSaveError(error) {
   }
   if (message.includes('games_source_sha1_check')) {
     return 'ค่า SHA1 ไม่ถูกรูปแบบ ต้องยาว 40 ตัวอักษร';
+  }
+  if (message.includes('discs')) {
+    return 'ฐานข้อมูลยังไม่รองรับเกมหลายแผ่น — ต้องรัน supabase/migrations/0013_game_discs.sql ใน SQL Editor ก่อน';
   }
   if (error?.code === '42501' || message.includes('row-level security')) {
     return 'บัญชีนี้ไม่มีสิทธิ์แก้ข้อมูล — ต้องถูกเพิ่มในตาราง admins ก่อน';

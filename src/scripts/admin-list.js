@@ -140,6 +140,7 @@ function init() {
     const bits = [];
     if (game.patch_version) bits.push(game.patch_version);
     if (game.patch_format) bits.push(`.${game.patch_format}`);
+    if (isMultiDisc(game)) bits.push(`${game.discs.length} แผ่น`);
     bits.push(game.is_published ? 'เผยแพร่แล้ว' : 'ยังไม่เผยแพร่');
     if (!game.source_sha1) bits.push('ไม่ได้ตรวจรุ่นไฟล์');
     node.querySelector('[data-meta]').textContent = bits.join(' · ');
@@ -205,6 +206,12 @@ function init() {
   // ป๊อปอัปนี้เลยมีแค่ 3 ช่องที่เกี่ยวข้องจริง พร้อมเพิ่ม changelog ให้ในขั้นตอนเดียวกันเลย
 
   function openQuickUpdate(game) {
+    // เกมหลายแผ่นมีลิงก์แพตช์แยกทุกแผ่น ป๊อปอัปนี้มีช่องลิงก์ช่องเดียว ใช้แก้แล้วแผ่นอื่นจะค้างลิงก์เก่า
+    // จึงส่งไปฟอร์มแก้เกมเต็มหน้าที่มีช่องของทุกแผ่นแทน (ADR-021)
+    if (isMultiDisc(game)) {
+      location.href = `/admin/game?id=${game.id}#discs`;
+      return;
+    }
     quickUpdateGame = game;
     quickUpdateTitle.textContent = `${game.title} — ตอนนี้ ${game.patch_version ?? 'ยังไม่มีเวอร์ชัน'}`;
     quickUpdateForm.elements.patch_url.value = game.patch_url ?? '';
@@ -270,6 +277,10 @@ function init() {
     showMessage(listMsg, `อัปเดต "${quickUpdateGame.title}" เป็น ${patchVersion} แล้ว`, 'ok');
     await loadGames();
   });
+
+  function isMultiDisc(game) {
+    return Array.isArray(game.discs) && game.discs.length > 1;
+  }
 
   el('add-btn').addEventListener('click', () => {
     location.href = '/admin/game';

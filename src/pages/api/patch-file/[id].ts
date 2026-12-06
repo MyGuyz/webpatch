@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { createClient } from '@supabase/supabase-js';
 import { getGameById } from '../../../lib/games.js';
 import { isAllowedPatchHost } from '../../../lib/allowed-hosts.js';
+import { discByNumber } from '../../../lib/game-discs.js';
 
 export const prerender = false;
 
@@ -20,16 +21,22 @@ export const GET: APIRoute = async ({ params, request }) => {
     return text('ไม่พบเกมนี้', 404);
   }
 
-  if (!game.patch_url) {
+  // เกมหลายแผ่น (ADR-021): ?disc=2 = แพตช์ของแผ่น 2 · ไม่ระบุ = แผ่น 1 (เกมแผ่นเดียวใช้แบบนี้)
+  const disc = discByNumber(game, new URL(request.url).searchParams.get('disc') ?? 1);
+  if (!disc) {
+    return text('ไม่พบแผ่นนี้ในเกมนี้', 404);
+  }
+
+  if (!disc.patch_url) {
     return text('เกมนี้ยังไม่มีไฟล์แพตช์ให้โหลด', 404);
   }
 
   // กันไม่ให้ค่าในฐานข้อมูลถูกใช้ดึงไฟล์จากที่อื่นนอกจาก GitHub
-  if (!isAllowedPatchHost(game.patch_url)) {
+  if (!isAllowedPatchHost(disc.patch_url)) {
     return text('ที่อยู่ไฟล์แพตช์ไม่ถูกต้อง', 502);
   }
 
-  const upstream = await fetch(game.patch_url, {
+  const upstream = await fetch(disc.patch_url, {
     headers: { 'User-Agent': 'webpatch' },
     redirect: 'follow',
   });

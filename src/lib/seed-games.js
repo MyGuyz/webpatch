@@ -74,6 +74,41 @@ export const SEED_GAMES = [
     download_count: 0,
     is_published: true,
   },
+  {
+    // ตัวอย่างเกมหลายแผ่น (ADR-021) — SHA1 ของแต่ละแผ่นคือไฟล์ทดสอบใน e2e
+    id: 4,
+    slug: 'two-disc-sample',
+    title: 'Two Disc Sample',
+    subtitle: 'ตัวอย่างเกม 2 แผ่น',
+    console: SEED_CONSOLES[2],
+    status: 'ready',
+    cover_url: null,
+    description: 'เกมตัวอย่างสำหรับทดสอบการแปะแพตช์เกมหลายแผ่น',
+    patch_version: 'V1.0',
+    patch_format: 'ips',
+    patch_url: null,
+    patch_updated_at: '2026-08-01',
+    source_spec: 'Two Disc Sample (USA) (Disc 1) .bin',
+    source_sha1: 'ddd1278d28af87c75884f55b71fbb4a1231af2e5',
+    discs: [
+      {
+        label: 'แผ่น 1 (ลีออน)',
+        patch_url: null,
+        source_spec: 'Two Disc Sample (USA) (Disc 1) .bin',
+        source_sha1: 'ddd1278d28af87c75884f55b71fbb4a1231af2e5',
+      },
+      {
+        label: 'แผ่น 2 (แคลร์)',
+        patch_url: null,
+        source_spec: 'Two Disc Sample (USA) (Disc 2) .bin',
+        source_sha1: '8fcb297d7a8aea5f30a334431de35fa4635e0dba',
+      },
+    ],
+    progress_stage: 5,
+    progress_percent: 100,
+    download_count: 3,
+    is_published: true,
+  },
 ];
 
 export const SEED_ANNOUNCEMENT = {

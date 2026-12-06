@@ -29,6 +29,15 @@ const PATCH = Buffer.from([
 
 const EXPECTED = Buffer.from([0, 1, 0xaa, 0xbb, 0xcc, 5, 6, 7, 8, 9]);
 
+// เกมหลายแผ่นตัวอย่าง (Two Disc Sample ใน seed-games.js) — แต่ละแผ่นมีไฟล์ต้นฉบับและแพตช์ของตัวเอง
+// แพตช์แผ่น N เขียนทับไบต์ตำแหน่ง 0 ด้วยเลข 0xD0 + N ผลลัพธ์จึงบอกได้ว่าใช้แพตช์ของแผ่นไหน
+const DISC_SOURCES = {
+  1: Buffer.from(Array.from({ length: 10 }, (_, i) => 10 + i)),
+  2: Buffer.from(Array.from({ length: 10 }, (_, i) => 20 + i)),
+};
+const discPatch = (n) => Buffer.from([...ascii('PATCH'), 0, 0, 0, 0, 1, 0xd0 + n, ...ascii('EOF')]);
+const patchRequests = [];
+
 const results = [];
 function check(name, fn) {
   return fn().then(
@@ -51,9 +60,13 @@ await context.route('https://fonts.googleapis.com/**', (route) => route.abort())
 await context.route('https://fonts.gstatic.com/**', (route) => route.abort());
 
 // ดักคำขอไฟล์แพตช์ แล้วตอบด้วยแพตช์ทดสอบข้างบน
-await context.route('**/api/patch-file/**', (route) =>
-  route.fulfill({ status: 200, contentType: 'application/octet-stream', body: PATCH })
-);
+await context.route('**/api/patch-file/**', (route) => {
+  const url = new URL(route.request().url());
+  patchRequests.push(url.pathname + url.search);
+  const disc = url.searchParams.get('disc');
+  const body = url.pathname.endsWith('/4') ? discPatch(Number(disc ?? 1)) : PATCH;
+  return route.fulfill({ status: 200, contentType: 'application/octet-stream', body });
+});
 
 const page = await context.newPage();
 const pageErrors = [];
@@ -85,7 +98,7 @@ await check('คลังเกม: ค้นหา กดเครื่อง�
   await page.fill('[data-filter-q]', 'ไม่มีเกมนี้แน่นอน');
   assert.ok(await page.locator('[data-library-empty]').isVisible(), 'ต้องบอกว่าไม่พบเกม');
   await page.click('[data-filter-clear]');
-  assert.equal((await visibleTitles()).length, 2);
+  assert.equal((await visibleTitles()).length, 3);
 });
 
 await check('คลังเกม: เปิดลิงก์ที่มีตัวกรองแล้วขึ้นผลที่กรองทันที + เรียงตามชื่อ', async () => {
@@ -95,7 +108,7 @@ await check('คลังเกม: เปิดลิงก์ที่มี�
 
   await page.goto(`${BASE}/?sort=title`, { waitUntil: 'domcontentloaded' });
   const sorted = await page.locator('[data-library-grid="ready"] > :not([hidden]) .game__title').allTextContents();
-  assert.deepEqual(sorted, ['Bahamut Lagoon', 'Golden Sun: The Lost Age']);
+  assert.deepEqual(sorted, ['Bahamut Lagoon', 'Golden Sun: The Lost Age', 'Two Disc Sample']);
 });
 
 await check('บอกผู้ใช้ว่าไฟล์เกมไม่ถูกอัปโหลด', async () => {
@@ -227,6 +240,80 @@ await check('ไม่มีปุ่มดาวน์โหลดภาพป�
 await check('ปิดป๊อปอัปแปะเสร็จได้ด้วยปุ่ม "เข้าใจแล้ว เล่นได้เลย"', async () => {
   await page.click('#patch-done-done-btn');
   await page.locator('#patch-done-modal:not(.open)').waitFor({ state: 'attached' });
+});
+
+console.log('เกมหลายแผ่น');
+
+const readDownload = async (download) =>
+  import('node:fs/promises').then(async (fs) => fs.readFile(await download.path()));
+
+await check('เกมหลายแผ่นโชว์รายการแผ่นแทนบรรทัดไฟล์ต้นฉบับบรรทัดเดียว', async () => {
+  await page.goto(`${BASE}/patch?game=4`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#step-file:not([hidden])');
+  assert.ok(await page.locator('#info-discs').isVisible());
+  assert.ok(await page.locator('#info-spec').isHidden());
+  const labels = await page.locator('#info-discs .discs__label').allTextContents();
+  assert.deepEqual(labels, ['แผ่น 1 (ลีออน)', 'แผ่น 2 (แคลร์)']);
+});
+
+await check('ไฟล์ที่ไม่ตรงกับแผ่นไหนเลยถูกปฏิเสธ', async () => {
+  await page.setInputFiles('#source-file', { name: 'x.bin', mimeType: 'application/octet-stream', buffer: SOURCE });
+  await page.locator('#file-msgbox.open').waitFor({ state: 'attached' });
+  assert.match(await page.locator('#msgbox-error-title').textContent(), /ไม่ตรงกับแผ่นไหน/);
+});
+
+await check('เลือกไฟล์แผ่น 2 ก่อน: รู้เองว่าเป็นแผ่น 2 และโหลดแพตช์ของแผ่น 2', async () => {
+  await page.setInputFiles('#source-file', { name: 'disc2.bin', mimeType: 'application/octet-stream', buffer: DISC_SOURCES[2] });
+  await page.locator('#file-msgbox-ok.open').waitFor({ state: 'attached' });
+  assert.match(await page.locator('#msgbox-ok-disc').textContent(), /แผ่น 2 \(แคลร์\)/);
+
+  patchRequests.length = 0;
+  await page.click('#apply-btn');
+  await page.waitForFunction(() => document.getElementById('apply-btn').dataset.phase === 'download', null, { timeout: 15000 });
+  assert.deepEqual(patchRequests, ['/api/patch-file/4?disc=2']);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#apply-btn')]);
+  assert.equal(download.suggestedFilename(), 'disc2_TH.bin');
+  const actual = await readDownload(download);
+  assert.equal(actual[0], 0xd2, 'ต้องใช้แพตช์ของแผ่น 2');
+  assert.deepEqual([...actual.subarray(1)], [...DISC_SOURCES[2].subarray(1)]);
+
+  await page.locator('#patch-done-modal.open').waitFor({ state: 'attached' });
+  assert.match(await page.locator('#patch-done-title').textContent(), /แผ่น 2/);
+  assert.match(await page.locator('#patch-done-next').textContent(), /ยังเหลือ แผ่น 1 \(ลีออน\)/);
+  assert.match(await page.locator('#info-discs li[data-done] .discs__label').textContent(), /แผ่น 2.*แปะเสร็จแล้ว/);
+});
+
+await check('ต่อด้วยแผ่น 1: ใช้แพตช์แผ่น 1 แล้วบอกว่าครบทุกแผ่น', async () => {
+  await page.click('#patch-done-close');
+  await page.setInputFiles('#source-file', { name: 'disc1.bin', mimeType: 'application/octet-stream', buffer: DISC_SOURCES[1] });
+  await page.locator('#file-msgbox-ok.open').waitFor({ state: 'attached' });
+
+  patchRequests.length = 0;
+  await page.click('#apply-btn');
+  await page.waitForFunction(() => document.getElementById('apply-btn').dataset.phase === 'download', null, { timeout: 15000 });
+  assert.deepEqual(patchRequests, ['/api/patch-file/4?disc=1']);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#apply-btn')]);
+  assert.equal((await readDownload(download))[0], 0xd1, 'ต้องใช้แพตช์ของแผ่น 1');
+  await page.locator('#patch-done-modal.open').waitFor({ state: 'attached' });
+  assert.match(await page.locator('#patch-done-next').textContent(), /ครบทั้ง 2 แผ่น/);
+  assert.equal(await page.locator('#info-discs li[data-done]').count(), 2);
+  await page.screenshot({ path: 'e2e/screenshot-multi-disc.png', fullPage: true });
+});
+
+await check('เกมแผ่นเดียวยังโหลดแพตช์แบบเดิม ไม่มี ?disc', async () => {
+  patchRequests.length = 0;
+  await page.goto(`${BASE}/patch?game=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#step-file:not([hidden])');
+  assert.ok(await page.locator('#info-discs').isHidden());
+  assert.match(await page.locator('#info-spec').textContent(), /Bahamut Lagoon/);
+  await page.setInputFiles('#source-file', { name: 'b.sfc', mimeType: 'application/octet-stream', buffer: SOURCE });
+  await page.locator('#file-msgbox-ok.open').waitFor({ state: 'attached' });
+  assert.ok(await page.locator('#msgbox-ok-disc').isHidden());
+  await page.click('#apply-btn');
+  await page.waitForFunction(() => document.getElementById('apply-btn').dataset.phase === 'download', null, { timeout: 15000 });
+  assert.deepEqual(patchRequests, ['/api/patch-file/1']);
 });
 
 console.log('เครื่องมือหาค่า SHA1');

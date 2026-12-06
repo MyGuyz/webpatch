@@ -128,6 +128,58 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
       </div>
     </section>
 
+    <section class="cart" id="discs">
+      <div class="cart__label"><span>เกมหลายแผ่น</span></div>
+      <div class="cart__body">
+        <p class="hint" id="discs-hint-single">
+          เกมแผ่นเดียวไม่ต้องทำอะไรตรงนี้ — ถ้าเกมมีหลายแผ่น กด ➕ เพิ่มแผ่น
+          แล้วช่องลิงก์แพตช์ / รุ่นไฟล์ / SHA1 ด้านบนจะนับเป็น<strong>แผ่น 1</strong>
+        </p>
+
+        <div id="discs-multi" hidden>
+          <p class="hint">
+            ช่องด้านบนคือ<strong>แผ่น 1</strong> · ทุกแผ่นใช้รูปแบบแพตช์และเวอร์ชันเดียวกัน ·
+            ต้องใส่ SHA1 ทุกแผ่น (หน้าแปะใช้บอกเองว่าไฟล์ที่ผู้เล่นเลือกคือแผ่นไหน)
+          </p>
+          <label class="field">
+            <span class="field__label">ชื่อแผ่น 1 ที่ผู้เล่นเห็น</span>
+            <input type="text" name="disc1_label" placeholder="แผ่น 1 (ลีออน)" />
+          </label>
+        </div>
+
+        <div id="disc-list"></div>
+
+        <button class="btn btn--small" type="button" id="disc-add" data-sfx="tick">➕ เพิ่มแผ่น</button>
+      </div>
+    </section>
+
+    <template id="disc-template">
+      <fieldset class="disc">
+        <legend class="disc__head">
+          <span data-disc-title></span>
+          <button class="btn btn--ghost btn--small" type="button" data-disc-remove data-sfx="cancel">ลบแผ่นนี้</button>
+        </legend>
+        <label class="field">
+          <span class="field__label">ชื่อแผ่นที่ผู้เล่นเห็น</span>
+          <input type="text" data-disc-field="label" />
+        </label>
+        <label class="field">
+          <span class="field__label">ลิงก์ไฟล์แพตช์ของแผ่นนี้</span>
+          <input type="text" data-disc-field="patch_url" placeholder="https://github.com/.../file_disc2.ppf" />
+          <span class="err" data-disc-err="patch_url"></span>
+        </label>
+        <label class="field">
+          <span class="field__label">คำอธิบายรุ่นไฟล์ต้นฉบับ</span>
+          <input type="text" data-disc-field="source_spec" placeholder="Resident Evil 2 (USA) (Disc 2) .bin" />
+        </label>
+        <label class="field">
+          <span class="field__label">SHA1 ของไฟล์ต้นฉบับแผ่นนี้</span>
+          <input type="text" data-disc-field="source_sha1" />
+          <span class="err" data-disc-err="source_sha1"></span>
+        </label>
+      </fieldset>
+    </template>
+
     <section class="cart">
       <div class="cart__label"><span>สถานะ</span></div>
       <div class="cart__body">
@@ -279,6 +331,21 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     object-fit: cover;
     border: 2px solid var(--edge);
     margin-top: 10px;
+  }
+
+  .disc {
+    margin: 0 0 14px;
+    padding: 12px 14px 2px;
+    border: 2px dashed var(--edge);
+    border-radius: var(--radius-sm);
+  }
+
+  .disc__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 6px;
+    font-weight: 700;
   }
 
   .err {

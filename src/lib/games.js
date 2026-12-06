@@ -77,22 +77,36 @@ function withCoverProxy(games) {
   return games.map((game) => ({ ...game, cover_url: coverSrc(game.cover_url) }));
 }
 
-const GAME_FIELDS = `
+const GAME_FIELDS_WITHOUT_DISCS = `
   id, slug, title, subtitle, status, cover_url, description,
   patch_version, patch_format, patch_url, patch_updated_at,
   source_spec, source_sha1, progress_stage, progress_percent, download_count,
   console:consoles ( id, name, slug, sort_order )
 `;
+const GAME_FIELDS = `${GAME_FIELDS_WITHOUT_DISCS}, discs`;
+
+/**
+ * ช่อง discs (เกมหลายแผ่น — ADR-021) ต้องรัน migration 0013 ใน SQL Editor ก่อนถึงจะมี
+ * ถ้า deploy โค้ดก่อนรัน การขอช่องที่ไม่มีจะ error แล้วทั้งเว็บตกไปใช้ snapshot เก่า
+ * จึงลองใหม่โดยไม่ขอช่องนั้น (42703 = undefined column, PGRST204/PGRST200 = PostgREST หาช่องไม่เจอ)
+ */
+function isMissingDiscsColumn(error) {
+  return /discs/.test(error?.message ?? '') && ['42703', 'PGRST204', 'PGRST200'].includes(error?.code);
+}
 
 export async function getPublishedGames() {
   const supabase = getClient();
   if (!supabase) return SEED_GAMES;
 
-  const { data, error } = await supabase
-    .from('games')
-    .select(GAME_FIELDS)
-    .eq('is_published', true)
-    .order('patch_updated_at', { ascending: false, nullsFirst: false });
+  const query = (fields) =>
+    supabase
+      .from('games')
+      .select(fields)
+      .eq('is_published', true)
+      .order('patch_updated_at', { ascending: false, nullsFirst: false });
+
+  let { data, error } = await query(GAME_FIELDS);
+  if (isMissingDiscsColumn(error)) ({ data, error } = await query(GAME_FIELDS_WITHOUT_DISCS));
 
   if (error) return withCoverProxy(useSnapshot('อ่านรายการเกมไม่สำเร็จ', error, SNAPSHOT.games));
   return withCoverProxy(data ?? []);

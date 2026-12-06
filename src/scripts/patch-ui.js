@@ -8,6 +8,7 @@ import { supportsFolderSave, pickSaveFolder, createFolderSaveStream, finishFolde
 import { supportsOpfsPatch, opfsHasRoomFor, clearOpfsOutput, patchIntoOpfs } from '../patcher/opfs-patch.js';
 import { sfxConfirm, sfxSuccess, sfxSelect, sfxTick, sfxError, sfxCancel } from '../lib/sfx.js';
 import { matchesGame } from '../lib/game-filter.js';
+import { gameDiscs, findDiscBySha1 } from '../lib/game-discs.js';
 
 const el = (id) => document.getElementById(id);
 
@@ -107,6 +108,12 @@ function init() {
   const patchDoneStage1Text = el('patch-done-stage1-text');
   const stage1TextDefault = patchDoneStage1Text.textContent;
   const stage1TextStreamed = 'ไฟล์นี้ถูกบันทึกไปยังตำแหน่งที่คุณเลือกไว้ตอนกดแปะแล้วโดยตรง';
+  const infoSpecLabel = el('info-spec-label');
+  const infoSpec = el('info-spec');
+  const infoDiscs = el('info-discs');
+  const msgboxErrorTitle = el('msgbox-error-title');
+  const msgboxOkDisc = el('msgbox-ok-disc');
+  const patchDoneNext = el('patch-done-next');
 
   if (resultUrl) {
     URL.revokeObjectURL(resultUrl);
@@ -114,6 +121,11 @@ function init() {
   }
 
   let selectedGame = null;
+  // เกมหลายแผ่น (ADR-021): รายการแผ่นของเกมที่เลือก, แผ่นที่ไฟล์ที่เลือกตรงกับ (รู้จาก SHA1)
+  // และแผ่นที่แปะเสร็จแล้วในรอบนี้ (ไว้ติ๊กถูกและชวนแปะแผ่นถัดไป)
+  let discs = [];
+  let selectedDisc = null;
+  const doneDiscs = new Set();
   let sourceFile = null;
   let sourceName = '';
   let resultFilename = '';
@@ -159,6 +171,8 @@ function init() {
 
   function showGame(game) {
     selectedGame = game;
+    discs = game ? gameDiscs(game) : [];
+    doneDiscs.clear();
     resetFileState();
 
     if (game) sfxSelect();
@@ -193,12 +207,48 @@ function init() {
     if (game.download_count) parts.push(`📥 แปะไปแล้ว ${game.download_count.toLocaleString('th-TH')} ครั้ง`);
     el('info-version').textContent = parts.join(' · ');
 
-    el('info-spec').textContent = game.source_spec ?? 'ไม่ได้ระบุ';
+    renderDiscs();
 
     renderChangelog(game.changelog ?? []);
 
     gameInfo.hidden = false;
     stepFile.hidden = false;
+  }
+
+  /** ไฟล์ต้นฉบับที่ต้องใช้ — เกมแผ่นเดียวโชว์บรรทัดเดียวแบบเดิม เกมหลายแผ่นโชว์เป็นรายการแผ่น */
+  function renderDiscs() {
+    const multi = discs.length > 1;
+    infoSpec.hidden = multi;
+    infoDiscs.hidden = !multi;
+
+    if (!multi) {
+      infoSpecLabel.textContent = 'ไฟล์เกมต้นฉบับที่ต้องใช้';
+      infoSpec.textContent = discs[0]?.source_spec ?? 'ไม่ได้ระบุ';
+      return;
+    }
+
+    infoSpecLabel.textContent = `เกมนี้มี ${discs.length} แผ่น — แปะทีละแผ่น เลือกไฟล์แผ่นไหนก่อนก็ได้ ระบบรู้เองว่าเป็นแผ่นไหน`;
+    infoDiscs.innerHTML = '';
+    for (const disc of discs) {
+      const done = doneDiscs.has(disc.number);
+      const item = document.createElement('li');
+      if (done) item.dataset.done = '';
+
+      const mark = document.createElement('span');
+      mark.className = 'discs__mark';
+      mark.textContent = done ? '✓' : `${disc.number}.`;
+
+      const label = document.createElement('span');
+      label.className = 'discs__label';
+      label.textContent = done ? `${disc.label} — แปะเสร็จแล้ว` : disc.label;
+
+      const spec = document.createElement('span');
+      spec.className = 'discs__spec';
+      spec.textContent = disc.source_spec ?? 'ไม่ได้ระบุ';
+
+      item.append(mark, label, spec);
+      infoDiscs.appendChild(item);
+    }
   }
 
   function renderChangelog(entries) {
@@ -232,6 +282,7 @@ function init() {
 
   function resetFileState() {
     sourceFile = null;
+    selectedDisc = null;
     sourceName = '';
     fileInput.value = '';
     fileSummary.textContent = '';
@@ -329,7 +380,11 @@ function init() {
   /** ตรวจ SHA1 (ถ้าเกมกำหนดไว้) แล้วเข้าสถานะ "ไฟล์นี้ใช้ได้" — แยกออกมาเพราะเรียกได้
      2 ทาง คือไหลต่อจาก handleFileChosen ปกติ หรือกดยืนยันจากป๊อปอัปเตือนเรื่องมือถือ */
   async function validateAndAcceptFile(file) {
-    if (selectedGame?.source_sha1) {
+    const multi = discs.length > 1;
+    msgboxErrorTitle.textContent = multi ? 'ไฟล์นี้ไม่ตรงกับแผ่นไหนของเกมนี้เลย' : 'ไฟล์นี้ไม่ตรงกับที่แพตช์รองรับ';
+    let disc = discs[0] ?? null;
+
+    if (discs.some((d) => d.source_sha1)) {
       fileSummary.textContent = `${file.name} · ${formatSize(file.size)} · กำลังตรวจไฟล์...`;
       fileCheckProgress.show('กำลังตรวจไฟล์ต้นฉบับ...', 0);
       await acquireWakeLock(); // ไฟล์ใหญ่แฮชนานหลายนาทีได้ — กันจอดับกลางทางจนหน้าเว็บค้าง
@@ -355,12 +410,20 @@ function init() {
 
       fileSummary.textContent = `${file.name} · ${formatSize(file.size)}`;
 
-      if (actual.toLowerCase() !== selectedGame.source_sha1.toLowerCase()) {
+      // เกมหลายแผ่น: SHA1 บอกเองว่าไฟล์นี้คือแผ่นไหน ผู้เล่นไม่ต้องเลือกแผ่นเอง
+      disc = findDiscBySha1(discs, actual);
+      if (!disc) {
         sfxError();
         showFileStatus('error');
         return;
       }
     }
+
+    selectedDisc = disc;
+    msgboxOkDisc.hidden = !multi;
+    msgboxOkDisc.textContent = multi
+      ? `ไฟล์นี้คือ ${disc.label}${doneDiscs.has(disc.number) ? ' (แผ่นนี้แปะไปแล้วรอบนี้ แปะซ้ำได้)' : ''}`
+      : '';
 
     sourceFile = file;
     bigFileNote.hidden = file.size <= BIG_FILE_BYTES;
@@ -493,7 +556,8 @@ function init() {
     await acquireWakeLock(); // ขั้นตอนนี้ยาวได้หลายนาที — กันจอดับกลางทางจนหน้าเว็บค้าง
 
     try {
-      const response = await fetch(`/api/patch-file/${selectedGame.id}`);
+      const discQuery = discs.length > 1 ? `?disc=${selectedDisc?.number ?? 1}` : '';
+      const response = await fetch(`/api/patch-file/${selectedGame.id}${discQuery}`);
 
       if (!response.ok) {
         const detail = await response.text();
@@ -723,8 +787,22 @@ function init() {
   function showPatchDoneGuide({ streamed }) {
     showFileStatus('none');
 
+    // เกมหลายแผ่น: ติ๊กถูกแผ่นนี้ แล้วบอกว่ายังเหลือแผ่นไหน
+    if (selectedDisc && discs.length > 1) {
+      doneDiscs.add(selectedDisc.number);
+      renderDiscs();
+      const left = discs.filter((d) => !doneDiscs.has(d.number));
+      patchDoneNext.hidden = false;
+      patchDoneNext.textContent = left.length
+        ? `✓ ${selectedDisc.label} เสร็จแล้ว — ยังเหลือ ${left.map((d) => d.label).join(', ')} ปิดหน้าต่างนี้แล้วกดเลือกไฟล์แผ่นถัดไปได้เลย`
+        : `✓ ครบทั้ง ${discs.length} แผ่นแล้ว! เล่นได้ทั้งเกม`;
+    } else {
+      patchDoneNext.hidden = true;
+    }
+
     patchDoneStage1Text.textContent = streamed ? stage1TextStreamed : stage1TextDefault;
-    patchDoneTitle.textContent = selectedGame.title;
+    patchDoneTitle.textContent =
+      selectedDisc && discs.length > 1 ? `${selectedGame.title} — ${selectedDisc.label}` : selectedGame.title;
     patchDoneFilename.textContent = resultFilename;
     if (selectedGame.cover_url) {
       patchDoneCoverImg.src = selectedGame.cover_url;

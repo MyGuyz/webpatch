@@ -21,6 +21,14 @@ function init() {
   const changelogForm = document.getElementById('changelog-form');
   const changelogMsg = document.getElementById('changelog-msg');
 
+  const discList = document.getElementById('disc-list');
+  const discTemplate = document.getElementById('disc-template');
+  const discsMulti = document.getElementById('discs-multi');
+  const discsHintSingle = document.getElementById('discs-hint-single');
+  // เกมที่โหลดมามีช่อง discs ไหม (= รัน migration 0013 แล้ว) — ยังไม่รัน ห้ามส่งช่องนี้ไปตอนบันทึก
+  // ไม่งั้นแก้เกมแผ่นเดียวธรรมดาก็บันทึกไม่ได้ (ADR-021)
+  let hasDiscsColumn = false;
+
   const gameId = new URLSearchParams(location.search).get('id');
   const supabase = getSupabase();
 
@@ -70,8 +78,57 @@ function init() {
     }
 
     if (data.cover_url) showCoverPreview(data.cover_url);
+
+    hasDiscsColumn = 'discs' in data;
+    if (Array.isArray(data.discs) && data.discs.length > 1) {
+      form.elements.disc1_label.value = data.discs[0]?.label ?? '';
+      for (const disc of data.discs.slice(1)) addDisc(disc);
+      if (location.hash === '#discs') document.getElementById('discs').scrollIntoView({ block: 'start' });
+    }
     return true;
   }
+
+  // ── แผ่นเพิ่ม (เกมหลายแผ่น) ─────────────────────────────
+
+  function addDisc(disc = {}) {
+    const node = discTemplate.content.firstElementChild.cloneNode(true);
+    for (const input of node.querySelectorAll('[data-disc-field]')) {
+      input.value = disc[input.dataset.discField] ?? '';
+    }
+    node.querySelector('[data-disc-remove]').addEventListener('click', () => {
+      node.remove();
+      renumberDiscs();
+    });
+    discList.appendChild(node);
+    renumberDiscs();
+    return node;
+  }
+
+  function renumberDiscs() {
+    const blocks = [...discList.children];
+    blocks.forEach((block, i) => {
+      const n = i + 2;
+      block.querySelector('[data-disc-title]').textContent = `แผ่น ${n}`;
+      block.querySelector('[data-disc-field="label"]').placeholder = `แผ่น ${n}`;
+      for (const err of block.querySelectorAll('[data-disc-err]')) {
+        err.dataset.err = `disc_${n}_${err.dataset.discErr}`;
+      }
+    });
+    discsMulti.hidden = blocks.length === 0;
+    discsHintSingle.hidden = blocks.length > 0;
+  }
+
+  function readExtraDiscs() {
+    return [...discList.children].map((block) =>
+      Object.fromEntries(
+        [...block.querySelectorAll('[data-disc-field]')].map((input) => [input.dataset.discField, input.value])
+      )
+    );
+  }
+
+  document.getElementById('disc-add').addEventListener('click', () => {
+    addDisc().querySelector('[data-disc-field="label"]').focus();
+  });
 
   // ── ภาพปก ────────────────────────────────────────────────
 
@@ -117,6 +174,7 @@ function init() {
 
     const values = Object.fromEntries(new FormData(form));
     values.is_published = form.elements.is_published.checked;
+    values.extra_discs = readExtraDiscs();
 
     const result = buildGamePayload(values);
     if (!result.ok) {
@@ -124,6 +182,9 @@ function init() {
       showMessage(msg, 'ยังกรอกไม่ครบ — ดูข้อความสีแดงใต้ช่องที่มีปัญหา');
       return;
     }
+
+    // ยังไม่รัน migration 0013 และเป็นเกมแผ่นเดียว → ไม่ต้องส่งช่อง discs (ไม่มีช่องนี้ในฐานข้อมูล)
+    if (result.payload.discs === null && !hasDiscsColumn) delete result.payload.discs;
 
     saveBtn.disabled = true;
     saveBtn.textContent = 'กำลังบันทึก...';

@@ -17,6 +17,8 @@ const GAME_FIELDS = [
   'source_spec', 'source_sha1', 'progress_stage', 'progress_percent', 'download_count',
   'console:consoles(id,name,slug,sort_order)',
 ].join(',');
+// ช่อง discs มีหลังรัน migration 0013 (เกมหลายแผ่น) — ยังไม่รันก็ดึงแบบไม่มีช่องนี้ไปก่อน
+const GAME_FIELDS_WITH_DISCS = `${GAME_FIELDS},discs`;
 
 async function loadDotEnv() {
   // ตอนรันในเครื่องค่าอยู่ใน .env (Astro อ่านเอง แต่สคริปต์นี้รันก่อน Astro)
@@ -50,7 +52,9 @@ async function main() {
   };
 
   const [games, consoles, announcements, shopeeLinks] = await Promise.all([
-    get(`games?select=${GAME_FIELDS}&is_published=eq.true&order=patch_updated_at.desc.nullslast`),
+    get(`games?select=${GAME_FIELDS_WITH_DISCS}&is_published=eq.true&order=patch_updated_at.desc.nullslast`).catch(
+      () => get(`games?select=${GAME_FIELDS}&is_published=eq.true&order=patch_updated_at.desc.nullslast`)
+    ),
     get('consoles?select=id,name,slug,sort_order&order=sort_order'),
     get('announcements?select=body&is_active=eq.true&order=created_at.desc&limit=1'),
     get('shopee_links?select=url&is_active=eq.true'),

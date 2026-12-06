@@ -183,3 +183,61 @@ describe('แปล error จากฐานข้อมูล', () => {
     assert.match(explainSaveError(null), /บันทึกไม่สำเร็จ/);
   });
 });
+
+describe('ฟอร์มเกมหลายแผ่น', () => {
+  const disc2 = {
+    label: 'แผ่น 2 (แคลร์)',
+    patch_url: 'https://github.com/MyGuyz/webpatch/releases/download/re2_V1.0/RE2_Disc2.ppf',
+    source_spec: 'Resident Evil 2 (USA) (Disc 2).bin',
+    source_sha1: 'B'.repeat(40),
+  };
+
+  test('ไม่มีแผ่นเพิ่ม = เกมแผ่นเดียว discs เป็น null', () => {
+    assert.equal(build().payload.discs, null);
+    assert.equal(build({ extra_discs: [] }).payload.discs, null);
+  });
+
+  test('มีแผ่นเพิ่ม — ช่องเดิมเป็นแผ่น 1 และ SHA1 เป็นตัวเล็ก', () => {
+    const result = build({ disc1_label: 'แผ่น 1 (ลีออน)', extra_discs: [disc2] });
+    assert.equal(result.ok, true);
+    const { discs, patch_url } = result.payload;
+    assert.equal(discs.length, 2);
+    assert.equal(discs[0].label, 'แผ่น 1 (ลีออน)');
+    assert.equal(discs[0].patch_url, patch_url);
+    assert.equal(discs[0].source_sha1, valid.source_sha1);
+    assert.equal(discs[1].source_sha1, 'b'.repeat(40));
+    assert.equal(discs[1].label, 'แผ่น 2 (แคลร์)');
+  });
+
+  test('ไม่ตั้งชื่อแผ่น ได้ชื่อ "แผ่น N" ให้เอง', () => {
+    const { payload } = build({ extra_discs: [{ ...disc2, label: '  ' }] });
+    assert.deepEqual(payload.discs.map((d) => d.label), ['แผ่น 1', 'แผ่น 2']);
+  });
+
+  test('ทุกแผ่นต้องมี SHA1 (รวมแผ่น 1)', () => {
+    const a = build({ source_sha1: '', extra_discs: [disc2] });
+    assert.equal(a.ok, false);
+    assert.ok(a.errors.source_sha1);
+    const b = build({ extra_discs: [{ ...disc2, source_sha1: '' }] });
+    assert.ok(b.errors.disc_2_source_sha1);
+  });
+
+  test('SHA1 ซ้ำกันระหว่างแผ่นไม่ผ่าน', () => {
+    const result = build({ extra_discs: [{ ...disc2, source_sha1: valid.source_sha1.toUpperCase() }] });
+    assert.ok(result.errors.disc_2_source_sha1);
+  });
+
+  test('เกมพร้อมแปะต้องมีลิงก์ทุกแผ่น แต่เกม WIP เว้นได้', () => {
+    assert.ok(build({ extra_discs: [{ ...disc2, patch_url: '' }] }).errors.disc_2_patch_url);
+    assert.equal(build({ status: 'wip', extra_discs: [{ ...disc2, patch_url: '' }] }).ok, true);
+  });
+
+  test('ลิงก์แผ่นเพิ่มต้องเป็น GitHub', () => {
+    const result = build({ extra_discs: [disc2, { ...disc2, source_sha1: 'c'.repeat(40), patch_url: 'https://evil.example/x.ppf' }] });
+    assert.ok(result.errors.disc_3_patch_url);
+  });
+
+  test('error จากฐานข้อมูลที่ยังไม่มีช่อง discs บอกให้รัน migration', () => {
+    assert.match(explainSaveError({ message: "Could not find the 'discs' column of 'games'" }), /0013/);
+  });
+});
