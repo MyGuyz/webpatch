@@ -39,8 +39,8 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
         </label>
 
         <label class="field">
-          <span class="field__label">คำโปรย (บรรทัดเล็กใต้ชื่อ)</span>
-          <input type="text" name="subtitle" placeholder="ต้นตำรับเกมฟาร์มบน PlayStation" />
+          <span class="field__label">คำโปรย (บรรทัดเล็กใต้ชื่อ: โซน · ขอบเขตแปล)</span>
+          <input type="text" name="subtitle" placeholder="โซน USA · แปลทั้งเกม + ซับไทย" />
         </label>
 
         <label class="field">
@@ -73,7 +73,7 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
 
         <label class="field">
           <span class="field__label">ลิงก์ไฟล์แพตช์</span>
-          <input type="text" name="patch_url" placeholder="https://github.com/.../file.ppf" />
+          <input type="text" name="patch_url" placeholder="https://github.com/MyGuyz/webpatch/releases/download/<slug>-v1.0/<Title>_TH_v1.0.ppf" />
           <span class="err" data-err="patch_url"></span>
         </label>
 
@@ -91,7 +91,7 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
 
           <label class="field">
             <span class="field__label">เวอร์ชัน</span>
-            <input type="text" name="patch_version" placeholder="V1.0" />
+            <input type="text" name="patch_version" placeholder="v1.0" />
           </label>
         </div>
 
@@ -231,7 +231,7 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
         <div class="row">
           <label class="field">
             <span class="field__label">เวอร์ชัน *</span>
-            <input type="text" name="version" placeholder="V1.1" required />
+            <input type="text" name="version" placeholder="v1.1" required />
           </label>
           <label class="field">
             <span class="field__label">วันที่ปล่อย</span>
@@ -240,7 +240,7 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
         </div>
         <label class="field">
           <span class="field__label">แก้อะไรบ้าง *</span>
-          <textarea name="body" rows="2" placeholder="แก้บทสนทนาบทที่ 3 ที่ตกกรอบ" required></textarea>
+          <textarea name="body" rows="2" placeholder="เพิ่ม / แก้ไข / รู้ปัญหา — ทีละข้อ" required></textarea>
         </label>
         <p class="msg" id="changelog-msg" hidden></p>
         <button class="btn btn--ghost" type="submit">+ เพิ่มรายการ</button>

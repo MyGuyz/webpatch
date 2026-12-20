@@ -1,5 +1,5 @@
 import { getSupabase, showMessage, hideMessage } from '../lib/admin-client.js';
-import { buildGamePayload, explainSaveError } from '../lib/game-form.js';
+import { buildGamePayload, explainSaveError, normalizeVersion } from '../lib/game-form.js';
 import { compressImageIfNeeded } from '../lib/compress-image.js';
 
 document.addEventListener('astro:page-load', init);
@@ -266,13 +266,17 @@ function init() {
     const values = Object.fromEntries(new FormData(changelogForm));
     const payload = {
       game_id: Number(gameId),
-      version: values.version.trim(),
+      version: normalizeVersion(values.version) ?? '',
       body: values.body.trim(),
     };
     if (values.released_at) payload.released_at = values.released_at;
 
     if (!payload.version || !payload.body) {
       showMessage(changelogMsg, 'ต้องกรอกเวอร์ชันและรายละเอียด');
+      return;
+    }
+    if (!/^v\d+\.\d+$/.test(payload.version)) {
+      showMessage(changelogMsg, 'เวอร์ชันต้องเป็นแบบ v1.0, v1.1');
       return;
     }
 

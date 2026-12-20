@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGamePayload, explainSaveError } from './game-form.js';
+import { buildGamePayload, explainSaveError, normalizeVersion, patchUrlProblem } from './game-form.js';
 
 /** ฟอร์มที่กรอกครบถูกต้อง ใช้เป็นฐานแล้วแก้ทีละช่องในแต่ละเทส */
 const valid = {
@@ -8,8 +8,9 @@ const valid = {
   slug: 'harvest-moon-back-to-nature',
   title: 'Harvest Moon: Back to Nature',
   status: 'ready',
+  patch_version: 'v1.0',
   patch_url:
-    'https://github.com/MyGuyz/webpatch/releases/download/harvest_moon_back_to_nature_V1.0/HMBN_Th.ppf',
+    'https://github.com/MyGuyz/webpatch/releases/download/harvest-moon-back-to-nature-v1.0/Harvest-Moon-Back-to-Nature_TH_v1.0.ppf',
   patch_format: 'ppf',
   source_sha1: 'cb26381fa1336bdd15f07469e59f1143ccf37b03',
   progress_stage: '5',
@@ -38,7 +39,7 @@ describe('ฟอร์มเพิ่มเกม', () => {
   });
 
   test('ตัดช่องว่างหัวท้ายออกจากค่าที่กรอก', () => {
-    const { payload } = build({ title: '  Harvest Moon  ', slug: ' harvest-moon ' });
+    const { payload } = build({ title: '  Harvest Moon  ', slug: ' harvest-moon ', status: 'wip' });
     assert.equal(payload.title, 'Harvest Moon');
     assert.equal(payload.slug, 'harvest-moon');
   });
@@ -52,7 +53,7 @@ describe('ฟอร์มเพิ่มเกม', () => {
 
     test('รับรูปแบบที่ถูกต้อง', () => {
       for (const slug of ['hm', 'harvest-moon', 'ff7-remake', 'pokemon2']) {
-        assert.equal(build({ slug }).ok, true, `ควรรับ: ${slug}`);
+        assert.equal(build({ slug, status: 'wip' }).ok, true, `ควรรับ: ${slug}`);
       }
     });
 
@@ -187,10 +188,11 @@ describe('แปล error จากฐานข้อมูล', () => {
 describe('ฟอร์มเกมหลายแผ่น', () => {
   const disc2 = {
     label: 'แผ่น 2 (แคลร์)',
-    patch_url: 'https://github.com/MyGuyz/webpatch/releases/download/re2_V1.0/RE2_Disc2.ppf',
+    patch_url: 'https://github.com/MyGuyz/webpatch/releases/download/harvest-moon-back-to-nature-v1.0/Harvest-Moon-Back-to-Nature_Disc2_TH_v1.0.ppf',
     source_spec: 'Resident Evil 2 (USA) (Disc 2).bin',
     source_sha1: 'B'.repeat(40),
   };
+  const multi = (o = {}) => build({ patch_url: 'https://github.com/MyGuyz/webpatch/releases/download/harvest-moon-back-to-nature-v1.0/Harvest-Moon-Back-to-Nature_Disc1_TH_v1.0.ppf', ...o });
 
   test('ไม่มีแผ่นเพิ่ม = เกมแผ่นเดียว discs เป็น null', () => {
     assert.equal(build().payload.discs, null);
@@ -198,7 +200,7 @@ describe('ฟอร์มเกมหลายแผ่น', () => {
   });
 
   test('มีแผ่นเพิ่ม — ช่องเดิมเป็นแผ่น 1 และ SHA1 เป็นตัวเล็ก', () => {
-    const result = build({ disc1_label: 'แผ่น 1 (ลีออน)', extra_discs: [disc2] });
+    const result = multi({ disc1_label: 'แผ่น 1 (ลีออน)', extra_discs: [disc2] });
     assert.equal(result.ok, true);
     const { discs, patch_url } = result.payload;
     assert.equal(discs.length, 2);
@@ -210,34 +212,78 @@ describe('ฟอร์มเกมหลายแผ่น', () => {
   });
 
   test('ไม่ตั้งชื่อแผ่น ได้ชื่อ "แผ่น N" ให้เอง', () => {
-    const { payload } = build({ extra_discs: [{ ...disc2, label: '  ' }] });
+    const { payload } = multi({ extra_discs: [{ ...disc2, label: '  ' }] });
     assert.deepEqual(payload.discs.map((d) => d.label), ['แผ่น 1', 'แผ่น 2']);
   });
 
   test('ทุกแผ่นต้องมี SHA1 (รวมแผ่น 1)', () => {
-    const a = build({ source_sha1: '', extra_discs: [disc2] });
+    const a = multi({ source_sha1: '', extra_discs: [disc2] });
     assert.equal(a.ok, false);
     assert.ok(a.errors.source_sha1);
-    const b = build({ extra_discs: [{ ...disc2, source_sha1: '' }] });
+    const b = multi({ extra_discs: [{ ...disc2, source_sha1: '' }] });
     assert.ok(b.errors.disc_2_source_sha1);
   });
 
   test('SHA1 ซ้ำกันระหว่างแผ่นไม่ผ่าน', () => {
-    const result = build({ extra_discs: [{ ...disc2, source_sha1: valid.source_sha1.toUpperCase() }] });
+    const result = multi({ extra_discs: [{ ...disc2, source_sha1: valid.source_sha1.toUpperCase() }] });
     assert.ok(result.errors.disc_2_source_sha1);
   });
 
   test('เกมพร้อมแปะต้องมีลิงก์ทุกแผ่น แต่เกม WIP เว้นได้', () => {
-    assert.ok(build({ extra_discs: [{ ...disc2, patch_url: '' }] }).errors.disc_2_patch_url);
-    assert.equal(build({ status: 'wip', extra_discs: [{ ...disc2, patch_url: '' }] }).ok, true);
+    assert.ok(multi({ extra_discs: [{ ...disc2, patch_url: '' }] }).errors.disc_2_patch_url);
+    assert.equal(multi({ status: 'wip', extra_discs: [{ ...disc2, patch_url: '' }] }).ok, true);
   });
 
   test('ลิงก์แผ่นเพิ่มต้องเป็น GitHub', () => {
-    const result = build({ extra_discs: [disc2, { ...disc2, source_sha1: 'c'.repeat(40), patch_url: 'https://evil.example/x.ppf' }] });
+    const result = multi({ extra_discs: [disc2, { ...disc2, source_sha1: 'c'.repeat(40), patch_url: 'https://evil.example/x.ppf' }] });
     assert.ok(result.errors.disc_3_patch_url);
   });
 
   test('error จากฐานข้อมูลที่ยังไม่มีช่อง discs บอกให้รัน migration', () => {
     assert.match(explainSaveError({ message: "Could not find the 'discs' column of 'games'" }), /0013/);
+  });
+});
+
+describe('แพทเทิร์นเวอร์ชันและลิงก์แพตช์ (เหมือนกันทุกเกม)', () => {
+  test('เวอร์ชันแบบเก่าถูกแปลงเป็น v1.0', () => {
+    assert.equal(normalizeVersion('V1.0'), 'v1.0');
+    assert.equal(normalizeVersion(' 1.2 '), 'v1.2');
+    assert.equal(normalizeVersion('v1.1'), 'v1.1');
+    assert.equal(build({ patch_version: 'V1.0' }).payload.patch_version, 'v1.0');
+  });
+
+  test('เวอร์ชันที่มีคำอื่นปน ถูกปฏิเสธ', () => {
+    const r = build({ patch_version: 'TH Ver1.3' });
+    assert.equal(r.ok, false);
+    assert.ok(r.errors.patch_version);
+  });
+
+  test('เกมที่พร้อมให้แปะต้องมีเวอร์ชัน', () => {
+    assert.ok(build({ patch_version: '' }).errors.patch_version);
+    assert.equal(build({ patch_version: '', status: 'wip', patch_url: '', patch_format: '' }).ok, true);
+  });
+
+  test('แท็กต้องเป็น <slug>-<เวอร์ชัน>', () => {
+    const r = build({ patch_url: 'https://github.com/MyGuyz/webpatch/releases/download/harvest_moon_back_to_nature_V1.0/Harvest-Moon-Back-to-Nature_TH_v1.0.ppf' });
+    assert.match(r.errors.patch_url, /harvest-moon-back-to-nature-v1\.0/);
+  });
+
+  test('ชื่อไฟล์ต้องเป็น <ชื่อเกม>_TH_<เวอร์ชัน>.<ชนิด>', () => {
+    const r = build({ patch_url: 'https://github.com/MyGuyz/webpatch/releases/download/harvest-moon-back-to-nature-v1.0/HMBN_Th.ppf' });
+    assert.match(r.errors.patch_url, /_TH_v1\.0\.ppf/);
+    const wrongExt = build({ patch_format: 'ips' });
+    assert.ok(wrongExt.errors.patch_url);
+  });
+
+  test('เกมหลายแผ่นใช้ _Disc<เลข>', () => {
+    const opt = { slug: 're-2', version: 'v1.0', format: 'ppf' };
+    const base = 'https://github.com/MyGuyz/webpatch/releases/download/re-2-v1.0/';
+    assert.equal(patchUrlProblem(base + 'Resident-Evil-2_Disc1_TH_v1.0.ppf', { ...opt, disc: 1 }), null);
+    assert.ok(patchUrlProblem(base + 'Resident-Evil-2_TH_v1.0.ppf', { ...opt, disc: 1 }));
+    assert.ok(patchUrlProblem(base + 'Resident-Evil-2_Disc1_TH_v1.0.ppf', { ...opt, disc: 2 }));
+  });
+
+  test('เกมที่ยังทำอยู่ (wip) ไม่ตรวจลิงก์', () => {
+    assert.equal(build({ status: 'wip', patch_url: 'https://github.com/x/y/releases/download/a/b.ppf' }).ok, true);
   });
 });

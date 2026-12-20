@@ -13,6 +13,41 @@ import { isAllowedPatchHost } from './allowed-hosts.js';
 
 const STATUSES = ['ready', 'beta', 'wip'];
 
+// ── แพทเทิร์นเดียวทุกเกม (เจ้าของสั่ง 2026-12-21; ที่มา G:\ThaiPatch\tools\release\web_template.md) ──
+// เวอร์ชัน: v1.0 · แท็ก GitHub: <slug>-v1.0 · ไฟล์: <Title>_TH_v1.0.<ext> (หลายแผ่น <Title>_Disc2_TH_v1.0.<ext>)
+const VERSION_RE = /^v\d+\.\d+$/;
+
+/** 'V1.0', '1.0', ' v1.0 ' → 'v1.0'; ค่าที่ไม่ใช่ตัวเลขเวอร์ชันคืนกลับตามเดิม (ให้ตัวตรวจฟ้องเอง) */
+export function normalizeVersion(value) {
+  const v = text(value);
+  if (!v) return null;
+  const m = v.match(/^[vV]?\s*(\d+\.\d+)$/);
+  return m ? `v${m[1]}` : v;
+}
+
+/** ลิงก์แพตช์ต้องชี้ไปที่ release ของเกมนี้ในรุ่นนี้ และชื่อไฟล์ตามแพทเทิร์น — คืนข้อความผิด หรือ null ถ้าถูก */
+export function patchUrlProblem(url, { slug, version, format, disc = null }) {
+  let path;
+  try {
+    path = decodeURIComponent(new URL(url).pathname);
+  } catch {
+    return 'ลิงก์ไม่ถูกต้อง';
+  }
+  const m = path.match(/\/releases\/download\/([^/]+)\/([^/]+)$/);
+  if (!m) return 'ต้องเป็นลิงก์ไฟล์ใน GitHub Releases (…/releases/download/<แท็ก>/<ไฟล์>)';
+  const [, tag, file] = m;
+  if (slug && version && tag !== `${slug}-${version}`) {
+    return `แท็ก release ต้องชื่อ ${slug}-${version} (ตอนนี้ ${tag})`;
+  }
+  const discPart = disc ? `_Disc${disc}` : '';
+  const ext = format ?? '[a-z0-9]+';
+  const fileRe = new RegExp(`^[A-Za-z0-9-]+${discPart}_TH_${(version ?? 'v\\d+\\.\\d+').replace(/\./g, '\\.')}\\.${ext}$`);
+  if (!fileRe.test(file)) {
+    return `ชื่อไฟล์ต้องเป็นแบบ <ชื่อเกม>${discPart}_TH_${version ?? 'v1.0'}.${format ?? 'ppf'} เช่น Resident-Evil-4${discPart}_TH_${version ?? 'v1.0'}.${format ?? 'ppf'}`;
+  }
+  return null;
+}
+
 const blank = (value) => (typeof value === 'string' ? value.trim() : value ?? '') === '';
 const text = (value) => (blank(value) ? null : String(value).trim());
 
@@ -47,11 +82,24 @@ export function buildGamePayload(form) {
     errors.patch_format = `ยังไม่รองรับ .${patchFormat} (รองรับ ${SUPPORTED_FORMATS.join(', ')})`;
   }
 
+  const patchVersion = normalizeVersion(form.patch_version);
+  if (patchVersion && !VERSION_RE.test(patchVersion)) {
+    errors.patch_version = 'เวอร์ชันต้องเป็นแบบ v1.0, v1.1 (ตัว v เล็ก ไม่มีคำอื่น)';
+  }
+
   // เกมที่บอกว่าพร้อมให้แปะ ต้องแปะได้จริง ไม่งั้นคนกดเข้ามาแล้วเจอทางตัน
   // (ฐานข้อมูลก็มีกฎข้อนี้อยู่ แต่ error จาก Postgres อ่านไม่รู้เรื่องสำหรับคนทั่วไป)
   if (status !== 'wip') {
     if (!patchUrl) errors.patch_url = 'เกมที่พร้อมให้แปะ ต้องมีลิงก์ไฟล์แพตช์';
     if (!patchFormat) errors.patch_format = 'เกมที่พร้อมให้แปะ ต้องระบุรูปแบบแพตช์';
+    if (!patchVersion) errors.patch_version = 'เกมที่พร้อมให้แปะ ต้องมีเวอร์ชัน เช่น v1.0';
+  }
+
+  // ลิงก์ต้องตรงกับแท็ก <slug>-<เวอร์ชัน> และชื่อไฟล์ตามแพทเทิร์น (เช็กเมื่อข้อมูลอื่นถูกแล้ว จะได้ไม่ฟ้องซ้อน)
+  if (patchUrl && !errors.patch_url && !errors.slug && !errors.patch_version && status !== 'wip') {
+    const multi = Array.isArray(form.extra_discs) && form.extra_discs.length > 0;
+    const problem = patchUrlProblem(patchUrl, { slug, version: patchVersion, format: patchFormat, disc: multi ? 1 : null });
+    if (problem) errors.patch_url = problem;
   }
 
   const sha1 = text(form.source_sha1)?.toLowerCase() ?? null;
@@ -59,7 +107,7 @@ export function buildGamePayload(form) {
     errors.source_sha1 = 'SHA1 ต้องยาว 40 ตัวอักษร (a-f, 0-9) — หาค่าได้ที่หน้า /tools/sha1';
   }
 
-  const discs = buildDiscs(form, { status, patchUrl, sha1, errors });
+  const discs = buildDiscs(form, { status, patchUrl, sha1, errors, slug, patchVersion, patchFormat });
 
   const stage = clampInt(form.progress_stage, 1, 5, 1);
   const percent = clampInt(form.progress_percent, 0, 100, 0);
@@ -81,7 +129,7 @@ export function buildGamePayload(form) {
       cover_url: text(form.cover_url),
       description: text(form.description),
       status,
-      patch_version: text(form.patch_version),
+      patch_version: patchVersion,
       patch_url: patchUrl,
       patch_format: patchFormat,
       patch_updated_at: updatedAt,
@@ -101,7 +149,7 @@ export function buildGamePayload(form) {
  *
  * error ของแผ่นเพิ่มใช้ชื่อ disc_<เลขแผ่น>_<ช่อง> เช่น disc_2_patch_url
  */
-function buildDiscs(form, { status, patchUrl, sha1, errors }) {
+function buildDiscs(form, { status, patchUrl, sha1, errors, slug, patchVersion, patchFormat }) {
   const extra = Array.isArray(form.extra_discs) ? form.extra_discs : [];
   if (extra.length === 0) return null;
 
@@ -123,6 +171,9 @@ function buildDiscs(form, { status, patchUrl, sha1, errors }) {
       errors[key('patch_url')] = 'ต้องเป็นลิงก์ GitHub แบบ https เท่านั้น (คัดลอกจากหน้า Releases)';
     } else if (!url && status !== 'wip') {
       errors[key('patch_url')] = 'เกมที่พร้อมให้แปะ ต้องมีลิงก์ไฟล์แพตช์ทุกแผ่น';
+    } else if (url && status !== 'wip' && slug && patchVersion) {
+      const problem = patchUrlProblem(url, { slug, version: patchVersion, format: patchFormat, disc: n });
+      if (problem) errors[key('patch_url')] = problem;
     }
 
     const discSha1 = text(raw?.source_sha1)?.toLowerCase() ?? null;

@@ -98,18 +98,18 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
         <form id="quick-update-form">
           <label class="field">
             <span class="field__label">ลิงก์ไฟล์แพตช์ใหม่ *</span>
-            <input type="text" name="patch_url" placeholder="https://github.com/.../file.ppf" required />
+            <input type="text" name="patch_url" placeholder="https://github.com/MyGuyz/webpatch/releases/download/<slug>-v1.1/<Title>_TH_v1.1.ppf" required />
             <span class="err" data-err="patch_url"></span>
           </label>
 
           <label class="field">
             <span class="field__label">เวอร์ชันใหม่ *</span>
-            <input type="text" name="patch_version" placeholder="V1.1" required />
+            <input type="text" name="patch_version" placeholder="v1.1" required />
           </label>
 
           <label class="field">
             <span class="field__label">แก้อะไรบ้าง (ไม่บังคับ — ใส่แล้วจะขึ้น "ประวัติการอัปเดต" ให้ผู้เล่นเห็นด้วย)</span>
-            <textarea name="changelog_body" rows="2" placeholder="แก้บทสนทนาบทที่ 3 ที่ตกกรอบ"></textarea>
+            <textarea name="changelog_body" rows="2" placeholder="เพิ่ม / แก้ไข / รู้ปัญหา — ทีละข้อ"></textarea>
           </label>
 
           <p class="msg" id="quick-update-msg" hidden></p>

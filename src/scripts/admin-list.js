@@ -1,5 +1,7 @@
 import { getSupabase, showMessage, hideMessage } from '../lib/admin-client.js';
 import { STATUS_LABELS } from '../lib/games.js';
+import { normalizeVersion, patchUrlProblem } from '../lib/game-form.js';
+import { isAllowedPatchHost } from '../lib/allowed-hosts.js';
 
 const el = (id) => document.getElementById(id);
 
@@ -235,11 +237,27 @@ function init() {
 
     const values = Object.fromEntries(new FormData(quickUpdateForm));
     const patchUrl = values.patch_url.trim();
-    const patchVersion = values.patch_version.trim();
+    const patchVersion = normalizeVersion(values.patch_version) ?? '';
     const changelogBody = values.changelog_body.trim();
 
     if (!patchUrl || !patchVersion) {
       showMessage(quickUpdateMsg, 'ต้องกรอกลิงก์ไฟล์แพตช์และเวอร์ชัน');
+      return;
+    }
+    if (!/^v\d+\.\d+$/.test(patchVersion)) {
+      showMessage(quickUpdateMsg, 'เวอร์ชันต้องเป็นแบบ v1.0, v1.1');
+      return;
+    }
+    // แพทเทิร์นเดียวทุกเกม: แท็ก <slug>-<เวอร์ชัน>, ไฟล์ <ชื่อเกม>_TH_<เวอร์ชัน>.<ชนิด>
+    const problem = !isAllowedPatchHost(patchUrl)
+      ? 'ต้องเป็นลิงก์ GitHub แบบ https เท่านั้น'
+      : patchUrlProblem(patchUrl, {
+          slug: quickUpdateGame.slug,
+          version: patchVersion,
+          format: quickUpdateGame.patch_format,
+        });
+    if (problem) {
+      showMessage(quickUpdateMsg, problem);
       return;
     }
 
