@@ -10,7 +10,8 @@ export const prerender = false;
  * ตัวกลาง CORS (ดู ADR-004)
  *
  * ไฟล์ใน GitHub Releases ไม่ส่ง access-control-allow-origin มาด้วย
- * เบราว์เซอร์จึงห้าม JS อ่านเนื้อไฟล์ ตรงนี้ทำหน้าที่ดึงมาส่งต่อพร้อมติดป้ายให้
+ * เบราว์เซอร์จึงห้าม JS อ่านเนื้อไฟล์ ตรงนี้ดึงมาส่งต่อจากโดเมนเดียวกับหน้าเว็บ
+ * จึงไม่ต้องติดป้าย CORS เลย — จงใจไม่ติด เว็บอื่นจะได้มาดึงแพตช์ผ่านโควต้าของเราไม่ได้
  *
  * สำคัญ: ส่งต่อแบบ stream เท่านั้น ห้ามอ่านทั้งไฟล์เข้าหน่วยความจำก่อน
  * เพราะแพตช์อาจใหญ่ถึง 500MB
@@ -53,7 +54,6 @@ export const GET: APIRoute = async ({ params, request }) => {
 
   const headers = new Headers({
     'Content-Type': 'application/octet-stream',
-    'Access-Control-Allow-Origin': '*',
     'Cache-Control': 'public, max-age=3600',
   });
 

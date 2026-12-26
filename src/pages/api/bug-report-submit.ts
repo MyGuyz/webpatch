@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { createClient } from '@supabase/supabase-js';
 import { buildBugReportPayload, explainBugReportError } from '../../lib/bug-report-form.js';
+import { isWithinRateLimit } from '../../lib/rate-limit.js';
 
 export const prerender = false;
 
@@ -14,9 +15,6 @@ export const prerender = false;
  * ซึ่งไม่มีทางถูกข้ามจากฝั่งเบราว์เซอร์ได้ — RLS จึงปิดช่อง insert ของ anon ไปแล้ว
  * (ดู migrations/0012_bug_reports_server_only_writes.sql)
  */
-
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_WINDOW = 3;
 
 export const POST: APIRoute = async ({ request }) => {
   let runtimeEnv: Record<string, string | undefined> | null = null;
@@ -70,9 +68,8 @@ export const POST: APIRoute = async ({ request }) => {
   if (salt) {
     const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
     const ipHash = await sha256Hex(`${salt}:${ip}`);
-    const guard = await checkAndBumpRateLimit(supabase, ipHash);
-    if (!guard.allowed) {
-      return json({ ok: false, message: guard.message }, 429);
+    if (!(await isWithinRateLimit(supabase, ipHash))) {
+      return json({ ok: false, message: 'ส่งรายงานถี่เกินไปจากเครือข่ายนี้ รอสักครู่แล้วลองใหม่นะครับ' }, 429);
     }
   }
 
@@ -105,34 +102,6 @@ export const POST: APIRoute = async ({ request }) => {
 
   return json({ ok: true });
 };
-
-async function checkAndBumpRateLimit(supabase: ReturnType<typeof createClient>, ipHash: string) {
-  const now = Date.now();
-
-  const { data: row } = await supabase
-    .from('bug_report_rate_limit')
-    .select('window_start, count')
-    .eq('ip_hash', ipHash)
-    .maybeSingle();
-
-  if (!row || now - new Date(row.window_start).getTime() > WINDOW_MS) {
-    await supabase
-      .from('bug_report_rate_limit')
-      .upsert({ ip_hash: ipHash, window_start: new Date(now).toISOString(), count: 1 });
-    return { allowed: true };
-  }
-
-  if (row.count >= MAX_PER_WINDOW) {
-    return { allowed: false, message: 'ส่งรายงานถี่เกินไปจากเครือข่ายนี้ รอสักครู่แล้วลองใหม่นะครับ' };
-  }
-
-  await supabase
-    .from('bug_report_rate_limit')
-    .update({ count: row.count + 1 })
-    .eq('ip_hash', ipHash);
-
-  return { allowed: true };
-}
 
 async function sha256Hex(text: string) {
   const data = new TextEncoder().encode(text);

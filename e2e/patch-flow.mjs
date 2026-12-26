@@ -237,8 +237,8 @@ await check('ไม่มีปุ่มดาวน์โหลดภาพป�
   assert.equal(await page.locator('#patch-done-cover-dl').count(), 0);
 });
 
-await check('ปิดป๊อปอัปแปะเสร็จได้ด้วยปุ่ม "เข้าใจแล้ว เล่นได้เลย"', async () => {
-  await page.click('#patch-done-done-btn');
+await check('ปิดป๊อปอัปแปะเสร็จได้ด้วยปุ่มกากบาท', async () => {
+  await page.click('#patch-done-close');
   await page.locator('#patch-done-modal:not(.open)').waitFor({ state: 'attached' });
 });
 
@@ -362,7 +362,7 @@ console.log('หน้ากำลังทำอยู่');
 await check('แสดงแถบความคืบหน้าของเกมที่ยังไม่เสร็จ', async () => {
   await page.goto(`${BASE}/progress`, { waitUntil: 'domcontentloaded' });
   assert.ok(await page.getByText('Harvest Moon: Back to Nature').first().isVisible());
-  assert.match(await page.locator('.bar__fill').first().getAttribute('style'), /82%/);
+  assert.match(await page.locator('.game__bar-fill').first().getAttribute('style'), /82%/);
 });
 
 await check('ไม่มี error หลุดออกมาจากหน้าเว็บเลย', async () => {

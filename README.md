@@ -33,7 +33,7 @@ npm run test:e2e # หน้าเว็บจริงในเบราว์�
 |---|---|
 | `src/patcher/` | ตัวแปะแพตช์ `.ips` `.bps` `.ppf` — หัวใจของเว็บ ทำงานในเบราว์เซอร์ |
 | `src/pages/` | หน้าเว็บ |
-| `src/pages/api/patch-file/` | ตัวกลางดึงแพตช์จาก GitHub Releases มาส่งต่อพร้อม CORS |
+| `src/pages/api/patch-file/` | ตัวกลางดึงแพตช์จาก GitHub Releases มาส่งต่อผ่านโดเมนเดียวกับเว็บ |
 | `src/lib/` | ชั้นข้อมูล (Supabase + ข้อมูลตัวอย่างสำรอง) และตรรกะตรวจฟอร์ม |
 | `src/pages/admin/` | หน้าจัดการเกม — เขียนข้อมูลตรงเข้า Supabase สิทธิ์คุมด้วย RLS |
 | `supabase/migrations/` | สคีมาและกฎการเข้าถึงฐานข้อมูล |
