@@ -60,7 +60,8 @@ export const GET: APIRoute = async ({ params, request }) => {
   const length = upstream.headers.get('content-length');
   if (length) headers.set('Content-Length', length);
 
-  await countDownload(game.id, request).catch(() => {});
+  // HEAD = แค่เช็คว่าลิงก์ยังอยู่ (บอท/ตัวตรวจลิงก์) ไม่ใช่การโหลดจริง
+  if (request.method === 'GET') await countDownload(game.id, request).catch(() => {});
 
   return new Response(upstream.body, { status: 200, headers });
 };

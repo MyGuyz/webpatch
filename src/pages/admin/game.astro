@@ -1,8 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { getConsoles, PROGRESS_STAGES } from '../../lib/games.js';
+import { PROGRESS_STAGES } from '../../lib/games.js';
 
-const consoles = await getConsoles();
+const consoles = await Astro.locals.site.consoles();
 
 const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? '';
 const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';

@@ -1,4 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
+import { getPublishedGames, getConsoles, getShopeeLinks } from './lib/games.js';
+import { createSiteData } from './lib/site-data.js';
 import { withSecurityHeaders } from './lib/security-headers.js';
 
 /**
@@ -24,6 +26,7 @@ import { withSecurityHeaders } from './lib/security-headers.js';
  * Cloudflare หรือแคชกลางอื่นๆ เก็บคำตอบเดียวกันไปเสิร์ฟคนอื่นซ้ำ
  */
 export const onRequest = defineMiddleware(async (context, next) => {
+  context.locals.site = createSiteData({ getPublishedGames, getConsoles, getShopeeLinks });
   const response = withSecurityHeaders(await next());
 
   // เคารพ Cache-Control ที่ route ตั้งเอง (เช่น /api/patch-file ที่ตั้งใจแคชไฟล์แพตช์ไว้ 1 ชม.)

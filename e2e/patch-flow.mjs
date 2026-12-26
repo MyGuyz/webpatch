@@ -76,7 +76,7 @@ console.log('\nหน้าแรก');
 
 await check('โหลดหน้าแรกได้และแสดงชื่อเว็บ', async () => {
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-  assert.match(await page.locator('h1').first().textContent(), /เกมไทย/);
+  assert.match(await page.locator('h1').first().textContent(), /แมแปว/);
 });
 
 await check('แสดงเกมที่พร้อมให้แปะ', async () => {
@@ -355,6 +355,41 @@ await check('หน้าฟอร์มไม่โชว์ช่องกร�
   await page.goto(`${BASE}/admin/game`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
   assert.equal(await page.locator('#game-form').isVisible(), false, 'ฟอร์มต้องยังไม่โผล่');
+});
+
+console.log('404 / แชร์ลิงก์ / sitemap');
+
+await check('หน้า 404 เป็นภาษาไทยและมีปุ่มกลับ', async () => {
+  const response = await page.goto(`${BASE}/no-such-page`, { waitUntil: 'domcontentloaded' });
+  assert.equal(response.status(), 404);
+  assert.match(await page.locator('h1').textContent(), /ไม่พบหน้านี้/);
+  assert.ok(await page.getByRole('link', { name: 'กลับไปเลือกเกม' }).isVisible());
+});
+
+await check('ลิงก์เกมมีชื่อเกมตอนแชร์', async () => {
+  await page.goto(`${BASE}/patch?game=1`, { waitUntil: 'domcontentloaded' });
+  assert.match(await page.locator('meta[property="og:title"]').getAttribute('content'), /Bahamut Lagoon/);
+  assert.match(await page.locator('link[rel=canonical]').getAttribute('href'), /\/patch\?game=1$/);
+});
+
+await check('sitemap เปิดได้', async () => {
+  const response = await page.request.get(`${BASE}/sitemap.xml`);
+  assert.equal(response.status(), 200);
+  assert.match(await response.text(), /patch\?game=1</);
+});
+
+await check('ปุ่มสนับสนุน/คู่มืออยู่ในแถบบนบนมือถือ และยังกดได้หลังเปลี่ยนหน้า', async () => {
+  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+  // dispatchEvent เพราะแถบเครื่องมือของ astro dev ลอยทับเมนูล่าง (เว็บจริงไม่มี)
+  await page.locator('.nav__item[href="/patch"]').dispatchEvent('click');
+  await page.waitForURL('**/patch');
+  assert.ok((await page.locator('#help-btn').boundingBox()).y < 60);
+  await page.click('#help-btn');
+  await page.locator('#guide-modal.open').waitFor({ state: 'attached' });
+  await page.click('#guide-close');
+  await page.click('#donate-btn');
+  await page.locator('#donate-modal.open').waitFor({ state: 'attached' });
+  await page.click('#donate-close');
 });
 
 console.log('หน้ากำลังทำอยู่');

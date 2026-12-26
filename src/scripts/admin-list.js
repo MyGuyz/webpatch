@@ -1,5 +1,6 @@
 import { getSupabase, showMessage, hideMessage } from '../lib/admin-client.js';
-import { STATUS_LABELS } from '../lib/games.js';
+import { STATUS_LABELS, coverSrc } from '../lib/games.js';
+import { shrinkExistingCovers } from '../lib/cover-upload.js';
 import { normalizeVersion, patchUrlProblem } from '../lib/game-form.js';
 import { isAllowedPatchHost } from '../lib/allowed-hosts.js';
 
@@ -299,6 +300,33 @@ function init() {
   function isMultiDisc(game) {
     return Array.isArray(game.discs) && game.discs.length > 1;
   }
+
+  // ── ย่อรูปปกเดิม ──────────────────────────────────────────
+
+  el('shrink-covers').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    if (!confirm('ย่อรูปปกที่ใหญ่เกินของทุกเกมให้เล็กลง เว็บจะโหลดเร็วขึ้น\n(ไฟล์เดิมยังอยู่ใน Supabase ไม่ถูกลบ)')) return;
+
+    const label = button.textContent;
+    button.disabled = true;
+    hideMessage(listMsg);
+    try {
+      const { data, error } = await supabase.from('games').select('id, slug, title, cover_url');
+      if (error) throw error;
+      const { done, failed } = await shrinkExistingCovers(supabase, data, {
+        toSrc: coverSrc,
+        onProgress: (n, total) => { button.textContent = `กำลังย่อ ${n}/${total}...`; },
+      });
+      await loadGames();
+      if (failed) showMessage(listMsg, `ย่อแล้ว ${done} รูป ไม่สำเร็จ ${failed} รูป ลองกดอีกครั้งได้`);
+      else showMessage(listMsg, done ? `ย่อรูปปกแล้ว ${done} รูป` : 'รูปปกทุกเกมเล็กพอแล้ว', 'ok');
+    } catch (error) {
+      showMessage(listMsg, `ย่อรูปปกไม่สำเร็จ: ${error.message}`);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
+    }
+  });
 
   el('add-btn').addEventListener('click', () => {
     location.href = '/admin/game';

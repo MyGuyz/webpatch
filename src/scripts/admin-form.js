@@ -1,6 +1,6 @@
 import { getSupabase, showMessage, hideMessage } from '../lib/admin-client.js';
 import { buildGamePayload, explainSaveError, normalizeVersion } from '../lib/game-form.js';
-import { compressImageIfNeeded } from '../lib/compress-image.js';
+import { uploadCover } from '../lib/cover-upload.js';
 
 document.addEventListener('astro:page-load', init);
 
@@ -145,18 +145,9 @@ function init() {
     coverInput.disabled = true;
 
     try {
-      const compressed = await compressImageIfNeeded(file);
-      const safeName = compressed.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const path = `${crypto.randomUUID()}-${safeName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('game-covers')
-        .upload(path, compressed, { contentType: compressed.type });
-      if (uploadError) throw uploadError;
-
-      const { data } = supabase.storage.from('game-covers').getPublicUrl(path);
-      form.elements.cover_url.value = data.publicUrl;
-      showCoverPreview(data.publicUrl);
+      const url = await uploadCover(supabase, file);
+      form.elements.cover_url.value = url;
+      showCoverPreview(url);
     } catch (error) {
       coverErr.textContent = `อัปโหลดไม่สำเร็จ: ${error.message}`;
     } finally {

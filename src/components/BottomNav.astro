@@ -1,14 +1,21 @@
 ---
 import PixelIcon from './PixelIcon.astro';
 
+interface Props {
+  /** ไม่มีเกมที่กำลังแปลก็ไม่ต้องมีเมนูพาไปหน้าว่างๆ */
+  showProgress?: boolean;
+}
+
+const { showProgress = false } = Astro.props;
 const path = Astro.url.pathname;
 
-const items = [
+const allItems = [
   { href: '/', icon: 'home', label: 'หน้าแรก' },
   { href: '/patch', icon: 'patch', label: 'แปะแพตช์' },
   { href: '/progress', icon: 'wip', label: 'กำลังทำ' },
   { href: '/report-bug', icon: 'bug', label: 'แจ้งบั๊ก' },
 ] as const;
+const items = allItems.filter((item) => item.href !== '/progress' || showProgress || path === item.href);
 ---
 
 <nav class="nav" aria-label="เมนูหลัก">
@@ -28,7 +35,7 @@ const items = [
 
 <nav class="top-nav" aria-label="เมนูหลัก">
   <div class="top-nav__inner">
-    <a class="top-nav__brand" href="/">เกมไทย</a>
+    <a class="top-nav__brand" href="/">แมแปว</a>
     <div class="top-nav__links">
       {
         items.map((item) => (

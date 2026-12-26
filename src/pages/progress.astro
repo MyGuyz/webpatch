@@ -1,10 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
 import GameCard from '../components/GameCard.astro';
-import { getPublishedGames } from '../lib/games.js';
+import { isWip } from '../lib/site-data.js';
 
-const games = await getPublishedGames();
-const inProgress = games.filter((g) => g.status === 'wip');
+const { site } = Astro.locals;
+const [games] = await Promise.all([
+  site.games(),
+  site.shopeeLinks(), // Base.astro ใช้ — เริ่มไว้พร้อมกันเลย
+]);
+const inProgress = games.filter(isWip);
 ---
 
 <Base title="กำลังทำอยู่ — แมแปว" description="ดูความคืบหน้าของเกมที่กำลังแปลอยู่">

@@ -3,12 +3,17 @@ import { jsonForScript } from '../lib/json-script.js';
 import Base from '../layouts/Base.astro';
 import GameCard from '../components/GameCard.astro';
 import GameFilters from '../components/GameFilters.astro';
-import { getPublishedGames, getConsoles, getActiveAnnouncement, isUsingSeedData } from '../lib/games.js';
+import { getActiveAnnouncement, isUsingSeedData } from '../lib/games.js';
+import { isReady, isWip } from '../lib/site-data.js';
 import { readFilters, matchesGame, sortGames } from '../lib/game-filter.js';
 
-const games = await getPublishedGames();
-const consoles = await getConsoles();
-const announcement = await getActiveAnnouncement();
+const { site } = Astro.locals;
+const [games, consoles, announcement] = await Promise.all([
+  site.games(),
+  site.consoles(),
+  getActiveAnnouncement(),
+  site.shopeeLinks(), // Base.astro ใช้ — เริ่มไว้พร้อมกันเลย
+]);
 const usingSeed = isUsingSeedData();
 
 // หน้าแรกเป็นคลังเกม — ตัวกรองอ่านจากลิงก์ (/?console=ps2&q=...) ให้ลิงก์ที่แชร์มาขึ้นผล
@@ -16,8 +21,8 @@ const usingSeed = isUsingSeedData();
 // ในเครื่องผู้ใช้ทันทีโดยไม่ต้องโหลดหน้าใหม่ (ดู scripts/game-library.js)
 const filters = readFilters(Astro.url.searchParams);
 const sorted = sortGames(games, filters.sort);
-const ready = sorted.filter((g) => g.status === 'ready' || g.status === 'beta');
-const inProgress = sorted.filter((g) => g.status === 'wip');
+const ready = sorted.filter(isReady);
+const inProgress = sorted.filter(isWip);
 const readyShown = ready.filter((g) => matchesGame(g, filters)).length;
 const wipShown = inProgress.filter((g) => matchesGame(g, filters)).length;
 
@@ -36,7 +41,7 @@ const libraryData = games.map((g) => ({
 <Base title="แมแปว — แพตช์แปลไทยสำหรับเกมย้อนยุค">
   <header class="hero cart">
     <div class="cart__label hero__strip">
-      <span>◆ เกมไทย</span>
+      <span>◆ แมแปว</span>
       <span>เกมย้อนยุค</span>
     </div>
     <div class="hero__body">
@@ -45,7 +50,7 @@ const libraryData = games.map((g) => ({
         <img class="hero__bg" src="/img/hero-bg-mobile.jpg" alt="" />
       </picture>
       <div class="hero__text">
-        <h1 class="hero__title">เกมไทย</h1>
+        <h1 class="hero__title">แมแปว</h1>
         <p class="hero__tag">เล่นเกมที่รักในภาษาที่เข้าใจ</p>
         <a class="credit" href="https://www.facebook.com/maeepaew/" target="_blank" rel="noopener">
           <span class="credit__mark" aria-hidden="true">f</span>
@@ -144,8 +149,6 @@ const libraryData = games.map((g) => ({
         </a>
       </div>
     </section>
-
-    <p class="build-stamp muted">เว็บชุดนี้ build เมื่อ {__BUILD_TIME__}</p>
 
     <p class="note note--privacy">
       🔒 สิ่งที่แจกจากเว็บนี้มีแค่<strong>ไฟล์แพตช์</strong>อย่างเดียว ไม่มีตัวเกมให้โหลด
@@ -492,11 +495,5 @@ const libraryData = games.map((g) => ({
 
   .about .btn {
     width: auto;
-  }
-
-  .build-stamp {
-    text-align: center;
-    font-size: 0.75rem;
-    opacity: 0.65;
   }
 </style>
