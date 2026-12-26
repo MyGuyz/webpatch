@@ -1,4 +1,5 @@
 ---
+import { jsonForScript } from '../lib/json-script.js';
 import Base from '../layouts/Base.astro';
 import PixelIcon from '../components/PixelIcon.astro';
 import GameFilters from '../components/GameFilters.astro';
@@ -320,7 +321,7 @@ const preselectedId = Astro.url.searchParams.get('game');
   <script
     type="application/json"
     id="patch-data"
-    set:html={JSON.stringify({
+    set:html={jsonForScript({
       games: games.map((g) => ({ ...g, changelog: changelogsByGame[g.id] ?? [] })),
       preselectId: preselectedId,
     })}

@@ -1,4 +1,5 @@
 ---
+import { jsonForScript } from '../lib/json-script.js';
 import Base from '../layouts/Base.astro';
 import { getReadyGames, getConsoles, getVersionsByGame, isUsingSeedData } from '../lib/games.js';
 
@@ -142,7 +143,7 @@ const gamesForClient = games.map((g) => ({
     )
   }
 
-  <script type="application/json" id="report-bug-data" set:html={JSON.stringify(gamesForClient)} />
+  <script type="application/json" id="report-bug-data" set:html={jsonForScript(gamesForClient)} />
   <script src="../scripts/report-bug-ui.js"></script>
 </Base>
 

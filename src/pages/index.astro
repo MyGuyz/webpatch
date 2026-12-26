@@ -1,4 +1,5 @@
 ---
+import { jsonForScript } from '../lib/json-script.js';
 import Base from '../layouts/Base.astro';
 import GameCard from '../components/GameCard.astro';
 import GameFilters from '../components/GameFilters.astro';
@@ -124,7 +125,7 @@ const libraryData = games.map((g) => ({
       )
     }
 
-    <script type="application/json" id="library-data" set:html={JSON.stringify(libraryData)} />
+    <script type="application/json" id="library-data" set:html={jsonForScript(libraryData)} />
 
     <section class="cart">
       <div class="cart__label" style="background: var(--blue); color: #fff8e8;">
