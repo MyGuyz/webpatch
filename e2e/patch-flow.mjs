@@ -378,17 +378,19 @@ await check('sitemap เปิดได้', async () => {
   assert.match(await response.text(), /patch\?game=1</);
 });
 
-await check('ปุ่มสนับสนุน/คู่มืออยู่ในแถบบนบนมือถือ และยังกดได้หลังเปลี่ยนหน้า', async () => {
+await check('ปุ่มสนับสนุน/คู่มือลอยอยู่ขวาล่าง กดได้หลังเปลี่ยนหน้า และ QR โหลดขึ้น', async () => {
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
   // dispatchEvent เพราะแถบเครื่องมือของ astro dev ลอยทับเมนูล่าง (เว็บจริงไม่มี)
   await page.locator('.nav__item[href="/patch"]').dispatchEvent('click');
   await page.waitForURL('**/patch');
-  assert.ok((await page.locator('#help-btn').boundingBox()).y < 60);
+  const help = await page.locator('#help-btn').boundingBox();
+  assert.ok(help.x > 300 && help.y > 600);
   await page.click('#help-btn');
   await page.locator('#guide-modal.open').waitFor({ state: 'attached' });
   await page.click('#guide-close');
   await page.click('#donate-btn');
   await page.locator('#donate-modal.open').waitFor({ state: 'attached' });
+  assert.ok(await page.locator('#donate-qr-img').evaluate((img) => img.decode().then(() => img.naturalWidth > 0)));
   await page.click('#donate-close');
 });
 

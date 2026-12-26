@@ -65,18 +65,15 @@ const shareImage = image ?? absoluteUrl('/icon-512.png');
     <ClientRouter />
   </head>
   <body>
-    {/* มือถือ: แถบบนติดจอ ไม่ลอยทับเนื้อหา · จอกว้าง: ปุ่มลอยมุมขวาล่าง (มีที่ว่างข้างเนื้อหา) */}
-    <div class="quick-bar" transition:persist>
-      <a class="quick-bar__brand" href="/">แมแปว</a>
-      <button class="donate-btn" id="donate-btn" aria-label="เปิดช่องทางสนับสนุน">
-        <img src="/img/donate-heart.jpg" alt="" class="donate-btn__icon" />
-      </button>
-      <button class="help-btn" id="help-btn" aria-label="เปิดคู่มือมือใหม่">?</button>
-    </div>
     <BottomNav showProgress={games.some(isWip)} />
     <main class="wrap">
       <slot />
     </main>
+
+    <button class="donate-btn" id="donate-btn" aria-label="เปิดช่องทางสนับสนุน" transition:persist>
+      <img src="/img/donate-heart.jpg" alt="" class="donate-btn__icon" />
+    </button>
+    <button class="help-btn" id="help-btn" aria-label="เปิดคู่มือมือใหม่" transition:persist>?</button>
 
     <div class="overlay" id="browser-gate" transition:persist>
       <div class="cart overlay__card">
@@ -199,7 +196,7 @@ const shareImage = image ?? absoluteUrl('/icon-512.png');
           <div class="donate-qr">
             <img
               id="donate-qr-img"
-              src="/img/donate-qr.jpg"
+              src="/img/donate-qr-2.jpg"
               alt="QR code ช่องทางสนับสนุน"
               onerror="this.hidden=true; this.nextElementSibling.hidden=false"
             />

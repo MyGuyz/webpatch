@@ -276,58 +276,6 @@ select:focus, input:focus, textarea:focus, .btn:focus-visible, a:focus-visible {
   outline-offset: 2px;
 }
 
-/* ── แถบปุ่มสนับสนุน/คู่มือ ──────────────────────────────────
-   เดิมสองปุ่มนี้ลอยมุมขวาล่าง บนมือถือบังป้าย NEW ชื่อเกม และช่องกรอก */
-
-.quick-bar {
-  position: sticky;
-  top: 0;
-  z-index: 15;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: calc(5px + env(safe-area-inset-top)) 16px 9px;
-  background: var(--surface);
-  border-bottom: 3px solid var(--edge);
-}
-
-.quick-bar__brand {
-  margin-right: auto;
-  padding: 8px 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.2rem;
-  color: var(--ink);
-  text-decoration: none;
-  text-shadow: 2px 2px 0 var(--amber);
-}
-
-html {
-  /* กันแถบบนบังหัวข้อเวลาเลื่อนไปหาจุดในหน้า */
-  scroll-padding-top: 72px;
-}
-
-@media (min-width: 720px) {
-  .quick-bar {
-    position: fixed;
-    top: auto;
-    right: 16px;
-    bottom: 16px;
-    flex-direction: column;
-    padding: 0;
-    background: none;
-    border: 0;
-  }
-
-  .quick-bar__brand {
-    display: none;
-  }
-
-  html {
-    scroll-padding-top: 16px;
-  }
-}
-
 /* ── เมนูล่าง ─────────────────────────────────────────────── */
 
 .nav {
@@ -639,10 +587,12 @@ html {
 }
 
 .help-btn {
-  flex: none;
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--nav-height) + 16px + env(safe-area-inset-bottom));
+  z-index: 15;
   width: 42px;
   height: 42px;
-  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -661,14 +611,22 @@ html {
   box-shadow: 0 0 0 var(--edge);
 }
 
-/* ปุ่มหัวใจสนับสนุน — วางคู่กับปุ่ม "?" ใน .quick-bar
+@media (min-width: 720px) {
+  .help-btn {
+    bottom: 16px;
+  }
+}
+
+/* ปุ่มหัวใจสนับสนุน — วางซ้อนเหนือปุ่ม "?" ในตำแหน่งเดียวกัน (fixed มุมขวาล่าง)
    ใช้พื้นหลังสีอ่อนแทนพื้นแดงเหมือนปุ่ม "?" เพราะไอคอนหัวใจข้างในเป็นสีแดง (--clay) อยู่แล้ว
    ถ้าพื้นหลังก็แดงด้วยไอคอนจะกลืนมองไม่เห็น */
 .donate-btn {
-  flex: none;
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--nav-height) + 16px + 42px + 10px + env(safe-area-inset-bottom));
+  z-index: 15;
   width: 42px;
   height: 42px;
-  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -705,6 +663,12 @@ html {
   border: 2px solid var(--edge);
   background: #fff;
   image-rendering: pixelated;
+}
+
+@media (min-width: 720px) {
+  .donate-btn {
+    bottom: calc(16px + 42px + 10px);
+  }
 }
 
 /* กรอบ QR ในป๊อปอัปสนับสนุน — ล็อกไว้ 1:1 เสมอ ใช้ object-fit:contain ไม่ใช่ cover
