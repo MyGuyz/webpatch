@@ -1,4 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
+import { withSecurityHeaders } from './lib/security-headers.js';
 
 /**
  * ทุกหน้าดึงข้อมูลสดจาก Supabase ตอน render (รายชื่อเกม/ประกาศ/ความคืบหน้า)
@@ -23,19 +24,7 @@ import { defineMiddleware } from 'astro:middleware';
  * Cloudflare หรือแคชกลางอื่นๆ เก็บคำตอบเดียวกันไปเสิร์ฟคนอื่นซ้ำ
  */
 export const onRequest = defineMiddleware(async (context, next) => {
-  const response = await next();
-
-  // หัวความปลอดภัยพื้นฐาน (ไฟล์ static ได้จาก public/_headers) — ตั้งเฉพาะที่ route ยังไม่ได้ตั้งเอง
-  // frame-ancestors กันเว็บอื่นเอาหน้าเราไปครอบใน iframe (clickjacking โดยเฉพาะหน้าแอดมิน)
-  const securityHeaders: Record<string, string> = {
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': "frame-ancestors 'none'",
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-  };
-  for (const [name, value] of Object.entries(securityHeaders)) {
-    if (!response.headers.has(name)) response.headers.set(name, value);
-  }
+  const response = withSecurityHeaders(await next());
 
   // เคารพ Cache-Control ที่ route ตั้งเอง (เช่น /api/patch-file ที่ตั้งใจแคชไฟล์แพตช์ไว้ 1 ชม.)
   // ตั้งให้เฉพาะ route ที่ยังไม่ได้กำหนดไว้เอง (หน้าเว็บทั่วไปที่ดึงข้อมูลสดจาก Supabase)
