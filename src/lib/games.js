@@ -112,60 +112,44 @@ export async function getPublishedGames() {
   return withCoverProxy(data ?? []);
 }
 
-export async function getReadyGames() {
-  const games = await getPublishedGames();
-  return games.filter((game) => game.status === 'ready' || game.status === 'beta');
-}
-
 /**
  * เวอร์ชันแพตช์ที่เลือกได้ต่อเกม สำหรับฟอร์มแจ้งบั๊ก
  *
  * ยังไม่มีหน้า Admin ให้กรอก changelog เลย ตารางจึงมักว่างเปล่า
  * จึงรวม patch_version ปัจจุบันของเกมเข้าไปด้วยเสมอ กันเวอร์ชันไม่มีให้เลือก
  */
-export async function getVersionsByGame(games) {
-  const ids = games.map((g) => g.id);
+export function versionsByGame(games, changelogs) {
   const byGame = Object.fromEntries(
     games.map((g) => [g.id, new Set(g.patch_version ? [g.patch_version] : [])])
   );
 
-  const supabase = getClient();
-  if (supabase && ids.length > 0) {
-    const { data, error } = await supabase
-      .from('changelogs')
-      .select('game_id, version')
-      .in('game_id', ids)
-      .order('released_at', { ascending: false });
-
-    const rows = error
-      ? useSnapshot('อ่านเวอร์ชันแพตช์ไม่สำเร็จ', error, SNAPSHOT.changelogs)
-      : (data ?? []);
-    for (const row of rows) byGame[row.game_id]?.add(row.version);
-  }
+  for (const row of changelogs) byGame[row.game_id]?.add(row.version);
 
   return Object.fromEntries(Object.entries(byGame).map(([id, set]) => [id, [...set]]));
 }
 
 /** ประวัติการอัปเดตต่อเกม (ใหม่สุดก่อน) — โชว์ให้คนที่แปะไปแล้วรู้ว่าเวอร์ชันใหม่แก้อะไรบ้าง */
-export async function getChangelogsByGame(games) {
-  const ids = games.map((g) => g.id);
+export function changelogsByGame(games, changelogs) {
   const byGame = Object.fromEntries(games.map((g) => [g.id, []]));
-
-  const supabase = getClient();
-  if (supabase && ids.length > 0) {
-    const { data, error } = await supabase
-      .from('changelogs')
-      .select('game_id, version, body, released_at')
-      .in('game_id', ids)
-      .order('released_at', { ascending: false });
-
-    const rows = error
-      ? useSnapshot('อ่านประวัติการอัปเดตไม่สำเร็จ', error, SNAPSHOT.changelogs)
-      : (data ?? []);
-    for (const row of rows) byGame[row.game_id]?.push(row);
-  }
-
+  for (const row of changelogs) byGame[row.game_id]?.push(row);
   return byGame;
+}
+
+/**
+ * ประวัติการอัปเดตของทุกเกม ไม่กรองตามเกมที่ฐานข้อมูล เพื่อให้ถามพร้อมกับรายการเกมได้เลย
+ * ไม่ต้องรอรู้ก่อนว่ามีเกมอะไรบ้าง (RLS ให้เห็นเฉพาะของเกมที่เผยแพร่แล้วอยู่แล้ว)
+ */
+export async function getChangelogs() {
+  const supabase = getClient();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from('changelogs')
+    .select('game_id, version, body, released_at')
+    .order('released_at', { ascending: false });
+
+  if (error) return useSnapshot('อ่านประวัติการอัปเดตไม่สำเร็จ', error, SNAPSHOT.changelogs);
+  return data ?? [];
 }
 
 export async function getGameById(id) {

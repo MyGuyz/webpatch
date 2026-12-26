@@ -1,11 +1,18 @@
 ---
 import { jsonForScript } from '../lib/json-script.js';
 import Base from '../layouts/Base.astro';
-import { getReadyGames, getConsoles, getVersionsByGame, isUsingSeedData } from '../lib/games.js';
+import { getChangelogs, versionsByGame as groupVersions, isUsingSeedData } from '../lib/games.js';
+import { isReady } from '../lib/site-data.js';
 
-const games = await getReadyGames();
-const consoles = await getConsoles();
-const versionsByGame = await getVersionsByGame(games);
+const { site } = Astro.locals;
+const [allGames, consoles, changelogs] = await Promise.all([
+  site.games(),
+  site.consoles(),
+  getChangelogs(),
+  site.shopeeLinks(), // Base.astro ใช้ — เริ่มไว้พร้อมกันเลย
+]);
+const games = allGames.filter(isReady);
+const versionsByGame = groupVersions(games, changelogs);
 const usingSeed = isUsingSeedData();
 
 // เหลือเฉพาะเครื่องที่มีเกมพร้อมแปะจริง จะได้ไม่มีตัวเลือกที่กดแล้วว่างเปล่า (เหมือนหน้าแปะแพตช์)

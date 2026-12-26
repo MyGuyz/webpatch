@@ -8,30 +8,34 @@ const TARGET_BYTES = 1.5 * 1024 * 1024;
 const MAX_DIMENSION = 2000;
 const MIN_QUALITY = 0.5;
 
-export async function compressImageIfNeeded(file) {
-  if (!file.type.startsWith('image/') || file.size <= TARGET_BYTES) {
+export async function compressImageIfNeeded(file, { targetBytes = TARGET_BYTES, maxDimension = MAX_DIMENSION } = {}) {
+  if (!file.type.startsWith('image/') || file.size <= targetBytes) {
     return file;
   }
 
   try {
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
 
     const ctx = canvas.getContext('2d');
+    // JPEG ไม่มีพื้นโปร่งใส ถ้าไม่รองพื้นขาวไว้ส่วนโปร่งใสของ PNG จะกลายเป็นสีดำ
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
     let quality = 0.85;
     let blob = await toBlob(canvas, quality);
 
-    while (blob && blob.size > TARGET_BYTES && quality > MIN_QUALITY) {
+    while (blob && blob.size > targetBytes && quality > MIN_QUALITY) {
       quality -= 0.1;
       blob = await toBlob(canvas, quality);
     }
 
-    if (!blob) return file;
+    // ไฟล์เดิมบีบมาดีอยู่แล้ว ย่อแล้วกลับใหญ่ขึ้น ใช้ของเดิมดีกว่า
+    if (!blob || blob.size >= file.size) return file;
 
     const newName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
     return new File([blob], newName, { type: 'image/jpeg' });

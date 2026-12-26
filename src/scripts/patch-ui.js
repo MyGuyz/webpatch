@@ -197,6 +197,8 @@ function init() {
       infoCoverImg.hidden = true;
       infoCoverArt.hidden = false;
     }
+    el('info-cover-dl').hidden = !game.cover_url;
+    if (game.cover_url) el('info-cover-dl').href = game.cover_url;
     el('info-title').textContent = game.title;
     el('info-desc').textContent = game.description ?? '';
 

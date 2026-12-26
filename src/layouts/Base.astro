@@ -4,17 +4,32 @@ import { ClientRouter } from 'astro:transitions';
 import '../styles/theme.css';
 import BottomNav from '../components/BottomNav.astro';
 import PixelIcon from '../components/PixelIcon.astro';
-import { getShopeeLinks } from '../lib/games.js';
+import { isWip } from '../lib/site-data.js';
+import { absoluteUrl } from '../lib/seo.js';
 
 interface Props {
   title: string;
   description?: string;
+  /** รูปตอนแชร์ลิงก์ (ที่อยู่เต็ม) ไม่ระบุ = ไอคอนเว็บ */
+  image?: string;
+  /** ที่อยู่หลักของหน้านี้ ไม่รวมตัวกรอง/ตัวติดตามที่ติดมากับลิงก์ */
+  path?: string;
+  /** ไม่ถามฐานข้อมูลเลย (หน้า 404) */
+  lite?: boolean;
 }
 
-const { title, description = 'แจกแพตช์แปลไทยสำหรับเกมย้อนยุค แปะเองได้ในเบราว์เซอร์' } =
-  Astro.props;
+const {
+  title,
+  description = 'แจกแพตช์แปลไทยสำหรับเกมย้อนยุค แปะเองได้ในเบราว์เซอร์',
+  image,
+  path = Astro.url.pathname,
+  lite = false,
+} = Astro.props;
 
-const shopeeLinks = await getShopeeLinks();
+const { site } = Astro.locals;
+const [shopeeLinks, games] = lite ? [[], []] : await Promise.all([site.shopeeLinks(), site.games()]);
+const url = absoluteUrl(path);
+const shareImage = image ?? absoluteUrl('/icon-512.png');
 ---
 
 <!doctype html>
@@ -28,11 +43,13 @@ const shopeeLinks = await getShopeeLinks();
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="แมแปว" />
-    <meta property="og:image" content="https://maepaew.com/icon-512.png" />
-    <meta property="og:image:width" content="512" />
-    <meta property="og:image:height" content="512" />
+    {!lite && <link rel="canonical" href={url} />}
+    {!lite && <meta property="og:url" content={url} />}
+    <meta property="og:image" content={shareImage} />
+    {!image && <meta property="og:image:width" content="512" />}
+    {!image && <meta property="og:image:height" content="512" />}
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:image" content="https://maepaew.com/icon-512.png" />
+    <meta name="twitter:image" content={shareImage} />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -48,7 +65,7 @@ const shopeeLinks = await getShopeeLinks();
     <ClientRouter />
   </head>
   <body>
-    <BottomNav />
+    <BottomNav showProgress={games.some(isWip)} />
     <main class="wrap">
       <slot />
     </main>
@@ -179,7 +196,7 @@ const shopeeLinks = await getShopeeLinks();
           <div class="donate-qr">
             <img
               id="donate-qr-img"
-              src="/img/donate-qr.jpg"
+              src="/img/donate-qr-2.jpg"
               alt="QR code ช่องทางสนับสนุน"
               onerror="this.hidden=true; this.nextElementSibling.hidden=false"
             />

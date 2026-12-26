@@ -1,0 +1,41 @@
+---
+import Base from '../layouts/Base.astro';
+
+// lite = ไม่ถามฐานข้อมูลเลย เพราะบอทยิงหาที่อยู่มั่วๆ มาตลอด ไม่ควรกินโควต้า Supabase
+---
+
+<Base title="ไม่พบหน้านี้ — แมแปว" description="ไม่พบหน้าที่คุณหา" lite>
+  <section class="cart lost">
+    <div class="cart__label"><span>404</span></div>
+    <div class="cart__body">
+      <p class="lost__over" aria-hidden="true">GAME OVER</p>
+      <h1>ไม่พบหน้านี้</h1>
+      <p class="muted">ลิงก์อาจพิมพ์ผิด หรือหน้านี้ถูกย้ายไปแล้ว</p>
+      <a class="btn btn--primary" href="/">กลับไปเลือกเกม</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .lost {
+    max-width: 480px;
+    margin: 32px auto;
+    text-align: center;
+  }
+
+  .lost__over {
+    margin: 12px 0 20px;
+    font-family: var(--font-pixel);
+    font-size: 1.4rem;
+    color: var(--clay);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .muted {
+    margin: 8px 0 20px;
+  }
+</style>

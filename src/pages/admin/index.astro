@@ -1,9 +1,9 @@
 ---
 import { jsonForScript } from '../../lib/json-script.js';
 import Base from '../../layouts/Base.astro';
-import { getConsoles, isUsingSeedData } from '../../lib/games.js';
+import { isUsingSeedData } from '../../lib/games.js';
 
-const consoles = await getConsoles();
+const consoles = await Astro.locals.site.consoles();
 const usingSeed = isUsingSeedData();
 
 const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? '';
@@ -55,12 +55,14 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
     <div class="toolbar">
       <button class="btn btn--primary" id="add-btn" data-sfx="confirm">+ เพิ่มเกมใหม่</button>
       <a class="btn btn--ghost" href="/admin/bug-reports">🐛 รายงานบั๊ก</a>
+      <button class="btn btn--ghost" id="shrink-covers">🗜️ ย่อรูปปกเดิม</button>
     </div>
 
     <div id="game-list" class="stack"></div>
   </div>
 
   <p class="back"><a href="/">← กลับหน้าแรก</a></p>
+  <p class="build-stamp muted">เว็บชุดนี้ build เมื่อ {__BUILD_TIME__}</p>
 
   <template id="game-row">
     <article class="cart">
@@ -188,6 +190,10 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
   .msg[data-kind='ok'] {
     border-left-color: var(--teal);
     background: var(--teal-wash);
+  }
+
+  .build-stamp {
+    font-size: 0.75rem;
   }
 
   .back {
