@@ -1,4 +1,5 @@
 ---
+import { jsonForScript } from '../../lib/json-script.js';
 import Base from '../../layouts/Base.astro';
 import { getConsoles, isUsingSeedData } from '../../lib/games.js';
 
@@ -125,7 +126,7 @@ const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY ?? '';
   <script is:inline define:vars={{ supabaseUrl, supabaseKey }}>
     window.__SUPABASE__ = { url: supabaseUrl, key: supabaseKey };
   </script>
-  <script type="application/json" id="admin-consoles-data" set:html={JSON.stringify(consoles)} />
+  <script type="application/json" id="admin-consoles-data" set:html={jsonForScript(consoles)} />
   <script src="../../scripts/admin-list.js"></script>
 </Base>
 
